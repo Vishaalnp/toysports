@@ -9,6 +9,9 @@ const CheckoutPage = () => {
     const { cart, products, currentUser, placeOrder, showNotification } = useShop();
     const [loading, setLoading] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('Card');
+    const [promoCode, setPromoCode] = useState('');
+    const [discount, setDiscount] = useState(0);
+    const [appliedPromo, setAppliedPromo] = useState(null);
     
     const [shippingInfo, setShippingInfo] = useState({
         address: currentUser?.address || '',
@@ -27,8 +30,50 @@ const CheckoutPage = () => {
 
     const itemsPrice = cartItems.reduce((acc, item) => acc + (item.product.price || item.price) * item.quantity, 0);
     const shippingPrice = itemsPrice > 500 ? 0 : 50;
-    const taxPrice = Number((0.18 * itemsPrice).toFixed(2));
-    const totalPrice = itemsPrice + shippingPrice + taxPrice;
+    const taxPrice = Number((0.18 * (itemsPrice - discount)).toFixed(2));
+    const totalPrice = itemsPrice + shippingPrice + taxPrice - discount;
+
+    // Promo code validation
+    const validPromoCodes = {
+        'SAVE10': { type: 'percentage', value: 10, minPurchase: 0 },
+        'SAVE20': { type: 'percentage', value: 20, minPurchase: 1000 },
+        'FLAT100': { type: 'fixed', value: 100, minPurchase: 500 },
+        'FLAT200': { type: 'fixed', value: 200, minPurchase: 1500 },
+        'WELCOME15': { type: 'percentage', value: 15, minPurchase: 0 }
+    };
+
+    const handleApplyPromo = () => {
+        const code = promoCode.toUpperCase().trim();
+        const promo = validPromoCodes[code];
+
+        if (!promo) {
+            showNotification('Invalid promo code', 'error');
+            return;
+        }
+
+        if (itemsPrice < promo.minPurchase) {
+            showNotification(`Minimum purchase of ₹${promo.minPurchase} required`, 'error');
+            return;
+        }
+
+        let discountAmount = 0;
+        if (promo.type === 'percentage') {
+            discountAmount = (itemsPrice * promo.value) / 100;
+        } else {
+            discountAmount = promo.value;
+        }
+
+        setDiscount(discountAmount);
+        setAppliedPromo(code);
+        showNotification(`Promo code "${code}" applied! You saved ₹${discountAmount.toFixed(2)}`, 'success');
+    };
+
+    const handleRemovePromo = () => {
+        setDiscount(0);
+        setAppliedPromo(null);
+        setPromoCode('');
+        showNotification('Promo code removed', 'success');
+    };
 
     const handleInputChange = (e) => {
         setShippingInfo({
@@ -281,6 +326,48 @@ const CheckoutPage = () => {
                                     ))}
                                 </div>
 
+                                {/* Promo Code Section */}
+                                <div className="mb-6">
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                                        Promo Code
+                                    </label>
+                                    {!appliedPromo ? (
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={promoCode}
+                                                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                                placeholder="Enter promo code"
+                                                className="flex-1 px-4 py-2.5 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-all text-sm font-semibold"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleApplyPromo}
+                                                className="px-6 py-2.5 bg-blue-500 text-white rounded-xl font-bold hover:bg-blue-600 transition-all text-sm"
+                                            >
+                                                Apply
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-between p-3 bg-green-50 border-2 border-green-200 rounded-xl">
+                                            <div className="flex items-center gap-2">
+                                                <CheckCircle2 className="w-5 h-5 text-green-600" />
+                                                <span className="font-bold text-green-700 text-sm">{appliedPromo}</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={handleRemovePromo}
+                                                className="text-red-600 hover:text-red-700 font-semibold text-sm"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                    )}
+                                    <p className="text-xs text-slate-500 mt-2">
+                                        Try: SAVE10, SAVE20, FLAT100, FLAT200, WELCOME15
+                                    </p>
+                                </div>
+
                                 <div className="border-t border-slate-200 pt-4 space-y-2 mb-6">
                                     <div className="flex justify-between text-slate-700">
                                         <span>Subtotal</span>
@@ -296,6 +383,12 @@ const CheckoutPage = () => {
                                         <span>Tax (18%)</span>
                                         <span className="font-semibold">₹{taxPrice.toFixed(2)}</span>
                                     </div>
+                                    {discount > 0 && (
+                                        <div className="flex justify-between text-green-600">
+                                            <span className="font-semibold">Discount</span>
+                                            <span className="font-bold">-₹{discount.toFixed(2)}</span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between text-xl font-black text-slate-900 pt-2 border-t border-slate-200">
                                         <span>Total</span>
                                         <span>₹{totalPrice.toFixed(2)}</span>

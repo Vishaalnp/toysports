@@ -25,7 +25,7 @@ const Signup = () => {
         // Check backend connection on mount
         const checkBackend = async () => {
             try {
-                const response = await fetch('/api/products', { method: 'HEAD' });
+                const response = await fetch('http://localhost:5000/api/products', { method: 'HEAD' });
                 setBackendStatus(response.ok ? 'connected' : 'error');
             } catch (err) {
                 setBackendStatus('error');
@@ -33,6 +33,18 @@ const Signup = () => {
         };
         checkBackend();
     }, []);
+
+    const validateName = (name) => {
+        // Check if name contains numbers
+        if (/[0-9]/.test(name)) {
+            return 'Please enter a valid name (letters only)';
+        }
+        // Check if name contains only letters and spaces
+        if (name.trim() && !/^[a-zA-Z\s]+$/.test(name)) {
+            return 'Name should only contain letters';
+        }
+        return null;
+    };
 
     const validatePassword = (password) => {
         const errors = [];
@@ -66,6 +78,11 @@ const Signup = () => {
         // Validate all fields
         if (!formData.name.trim()) {
             newErrors.name = 'Name is required';
+        } else {
+            const nameError = validateName(formData.name);
+            if (nameError) {
+                newErrors.name = nameError;
+            }
         }
         
         if (!formData.email.trim()) {
@@ -156,12 +173,7 @@ const Signup = () => {
                 <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-spectra-violet/10 blur-[100px] rounded-full group-hover/signup:scale-125 transition-transform duration-1000"></div>
 
                 <div className="text-center mb-16 relative z-10">
-                    <div className="flex justify-center mb-10">
-                        <div className="relative w-24 h-24 bg-white border border-slate-100 rounded-3xl flex items-center justify-center overflow-hidden italic font-black text-4xl shadow-2xl group/logo cursor-pointer hover:scale-110 transition-transform duration-500 glow-accent">
-                            <span className="relative z-10 text-primary">TS</span>
-                            <div className="absolute inset-0 bg-gradient-spectra opacity-20 group-hover/logo:opacity-100 transition-opacity duration-500 animate-gradient"></div>
-                        </div>
-                    </div>
+                    
                     <div className="flex flex-col items-center gap-4 mb-4">
                         <span className="w-12 h-[3px] bg-gradient-spectra animate-gradient rounded-full"></span>
                         <h1 className="text-5xl font-black text-primary mb-2 tracking-tighter uppercase italic">Create Account<span className="text-gradient">.</span></h1>
@@ -187,7 +199,20 @@ const Signup = () => {
                             required
                             type="text"
                             value={formData.name}
-                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            onChange={(e) => {
+                                const newName = e.target.value;
+                                setFormData({ ...formData, name: newName });
+                                // Real-time validation
+                                if (newName.trim()) {
+                                    const nameError = validateName(newName);
+                                    if (nameError) {
+                                        setErrors({ ...errors, name: nameError });
+                                    } else {
+                                        const { name, ...rest } = errors;
+                                        setErrors(rest);
+                                    }
+                                }
+                            }}
                             disabled={loading || backendStatus === 'error'}
                             className={`w-full px-8 py-5 rounded-2xl bg-white/70 backdrop-blur-xl border ${errors.name ? 'border-red-500' : 'border-white'} focus:border-spectra-cyan focus:ring-4 focus:ring-spectra-cyan/5 ring-0 outline-none transition-all font-bold text-sm tracking-wide text-primary shadow-sm disabled:opacity-50 disabled:cursor-not-allowed`}
                             placeholder="Enter your full name..."

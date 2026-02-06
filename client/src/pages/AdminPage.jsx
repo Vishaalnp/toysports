@@ -6,13 +6,14 @@ import {
     LayoutGrid, List as ListIcon, TrendingUp,
     Users, ShoppingBag, DollarSign, ArrowUpRight,
     Bell, Calendar, Upload, FolderOpen,
-    Filter, ChevronRight, MoreVertical, Star, CheckCircle2, Hash, AlertTriangle
+    Filter, ChevronRight, MoreVertical, Star, CheckCircle2, Hash, AlertTriangle, Zap
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import EnhancedAdminDashboard from '../components/admin/EnhancedAdminDashboard';
 
 const AdminPage = () => {
     const { products, addProduct, updateProduct, deleteProduct, orders, users, lastSynced, adminStats, fetchAdminStats, fetchAllOrders, fetchAllUsers } = useShop();
-    const [activeTab, setActiveTab] = useState('dashboard');
+    const [activeTab, setActiveTab] = useState('enhanced');
     const [inventoryCategory, setInventoryCategory] = useState('All');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);
@@ -42,6 +43,7 @@ const AdminPage = () => {
     const [formData, setFormData] = useState({
         name: '',
         price: '',
+        originalPrice: '',
         category: 'Toys',
         description: '',
         image: 'https://placehold.co/400x400/png?text=Product',
@@ -51,7 +53,18 @@ const AdminPage = () => {
         sku: '',
         isNew: false,
         isTrending: false,
-        features: ''
+        features: '',
+        // Specifications
+        brand: '',
+        ageRange: '',
+        material: '',
+        dimensions: '',
+        weight: '',
+        // Category specific fields
+        batteryRequired: false,
+        numberOfPlayers: '',
+        skillLevel: '',
+        warranty: ''
     });
 
     const stats = useMemo(() => [
@@ -181,7 +194,17 @@ const AdminPage = () => {
                 ...product,
                 features: product.features ? product.features.join(', ') : '',
                 minStock: product.minStock || 10,
-                sku: product.sku || generateSKU()
+                sku: product.sku || generateSKU(),
+                originalPrice: product.originalPrice || '',
+                brand: product.brand || '',
+                ageRange: product.ageRange || '',
+                material: product.material || '',
+                dimensions: product.dimensions || '',
+                weight: product.weight || '',
+                batteryRequired: product.batteryRequired || false,
+                numberOfPlayers: product.numberOfPlayers || '',
+                skillLevel: product.skillLevel || '',
+                warranty: product.warranty || ''
             });
             setProductImages(product.images || [product.image]);
             setPrimaryImageIndex(0);
@@ -189,10 +212,12 @@ const AdminPage = () => {
             setEditingProduct(null);
             const newSKU = generateSKU();
             setFormData({
-                name: '', price: '', category: 'Toys', description: '',
+                name: '', price: '', originalPrice: '', category: 'Toys', description: '',
                 image: 'https://placehold.co/400x400/png?text=Product',
                 images: [],
-                stock: 20, minStock: 10, sku: newSKU, isNew: false, features: ''
+                stock: 20, minStock: 10, sku: newSKU, isNew: false, features: '',
+                brand: '', ageRange: '', material: '', dimensions: '', weight: '',
+                batteryRequired: false, numberOfPlayers: '', skillLevel: '', warranty: ''
             });
             setProductImages([]);
             setPrimaryImageIndex(0);
@@ -252,10 +277,11 @@ const AdminPage = () => {
                         </div>
                         <div className="flex items-center bg-white p-1 rounded-xl shadow-sm border border-slate-200">
                             <button
-                                onClick={() => setActiveTab('dashboard')}
-                                className={`px-6 py-2 rounded-lg text-sm font-semibold transition-all ${activeTab === 'dashboard' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}
+                                onClick={() => setActiveTab('enhanced')}
+                                className={`px-6 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 ${activeTab === 'enhanced' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}
                             >
-                                Overview
+                                <Zap size={16} />
+                                Command
                             </button>
                             <button
                                 onClick={() => setActiveTab('inventory')}
@@ -285,7 +311,9 @@ const AdminPage = () => {
                 </div>
 
                 <AnimatePresence mode="wait">
-                    {activeTab === 'dashboard' ? (
+                    {activeTab === 'enhanced' ? (
+                        <EnhancedAdminDashboard />
+                    ) : activeTab === 'dashboard' ? (
                         <motion.div
                             key="dashboard"
                             initial={{ opacity: 0, y: 10 }}
@@ -322,22 +350,6 @@ const AdminPage = () => {
                                                 </div>
                                             ))}
                                         </div>
-                                    </div>
-                                    <div className="space-y-6">
-                                        {[1, 2, 3, 4].map((i) => (
-                                            <div key={i} className="flex items-center justify-between py-1 border-b border-slate-50 last:border-0 pb-4 last:pb-0">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 text-xs font-bold">
-                                                        #{1000 + i}
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-slate-900">New order received from Guest</p>
-                                                        <p className="text-xs text-slate-500">2 minutes ago</p>
-                                                    </div>
-                                                </div>
-                                                <span className="text-sm font-bold text-slate-900">₹2,499</span>
-                                            </div>
-                                        ))}
                                     </div>
                                 </div>
 
@@ -566,10 +578,27 @@ const AdminPage = () => {
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <span className="text-sm font-semibold text-slate-700">
-                                                            {order.orderItems?.length || order.items || 0} items
-                                                        </span>
+                                                    <td className="px-6 py-4">
+                                                        <div className="max-w-md">
+                                                            {order.orderItems && order.orderItems.length > 0 ? (
+                                                                <div className="space-y-1.5">
+                                                                    {order.orderItems.map((item, idx) => (
+                                                                        <div key={idx} className="flex items-center gap-2 text-sm">
+                                                                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
+                                                                                {item.quantity}
+                                                                            </span>
+                                                                            <span className="text-slate-700 font-medium">
+                                                                                {item.name || item.product?.name || 'Product'}
+                                                                            </span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-sm font-semibold text-slate-700">
+                                                                    {order.items || 0} items
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap">
                                                         <span className="text-sm font-bold text-emerald-600">
@@ -755,7 +784,8 @@ const AdminPage = () => {
                                             />
                                             <Upload size={32} className="mx-auto mb-3 text-slate-400" />
                                             <p className="text-sm font-bold text-slate-600 mb-1">Drag & drop images or click to browse</p>
-                                            <p className="text-xs text-slate-400 font-medium">JPG, PNG, GIF up to 5MB • Auto-compressed</p>
+                                            <p className="text-xs text-slate-400 font-medium">JPG, PNG, GIF up to 5MB • Add multiple images • Auto-compressed</p>
+                                            <p className="text-xs text-blue-600 font-bold mt-2">💡 Tip: Upload 3-5 images for best product showcase</p>
                                         </div>
 
                                         {/* Image Preview Grid */}
@@ -872,8 +902,13 @@ const AdminPage = () => {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Price (₹)</label>
+                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Sale Price (₹)</label>
                                             <input required type="number" min="0" step="0.01" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="0.00" />
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Original Price (₹)</label>
+                                            <input type="number" min="0" step="0.01" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all" value={formData.originalPrice} onChange={(e) => setFormData({ ...formData, originalPrice: e.target.value })} placeholder="Optional - for discount display" />
                                         </div>
 
                                         <div>
@@ -883,21 +918,132 @@ const AdminPage = () => {
                                             </select>
                                         </div>
 
+                                        <div>
+                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Brand</label>
+                                            <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all" value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })} placeholder="e.g., LEGO, Nike, Pokemon" />
+                                        </div>
+
                                         <div className="col-span-2">
                                             <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Description</label>
                                             <textarea 
                                                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all resize-none" 
                                                 value={formData.description || ''} 
                                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })} 
-                                                rows="3"
-                                                placeholder="Product description..."
+                                                rows="4"
+                                                placeholder="Detailed product description shown on product page..."
                                             />
                                         </div>
 
                                         <div className="col-span-2">
-                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Features (comma separated)</label>
-                                            <input className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all" value={formData.features} onChange={(e) => setFormData({ ...formData, features: e.target.value })} placeholder="Feature 1, Feature 2, Feature 3" />
+                                            <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Key Features (comma separated)</label>
+                                            <textarea 
+                                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all resize-none" 
+                                                value={formData.features} 
+                                                onChange={(e) => setFormData({ ...formData, features: e.target.value })} 
+                                                rows="3"
+                                                placeholder="Feature 1, Feature 2, Feature 3 (shown as bullet points on product page)"
+                                            />
                                         </div>
+
+                                        {/* Product Specifications Section */}
+                                        <div className="col-span-2 bg-gradient-to-br from-blue-50 to-cyan-50/50 rounded-2xl p-6 border border-blue-200">
+                                            <h3 className="text-xs font-black text-blue-900 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                                <Package size={16} className="text-blue-600" />
+                                                Product Specifications
+                                            </h3>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Age Range</label>
+                                                    <input 
+                                                        className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400 outline-none transition-all" 
+                                                        value={formData.ageRange} 
+                                                        onChange={(e) => setFormData({ ...formData, ageRange: e.target.value })} 
+                                                        placeholder="e.g., 3-6 years, 8+"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Material</label>
+                                                    <input 
+                                                        className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400 outline-none transition-all" 
+                                                        value={formData.material} 
+                                                        onChange={(e) => setFormData({ ...formData, material: e.target.value })} 
+                                                        placeholder="e.g., Plastic, Wood, Fabric"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Dimensions (L×W×H)</label>
+                                                    <input 
+                                                        className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400 outline-none transition-all" 
+                                                        value={formData.dimensions} 
+                                                        onChange={(e) => setFormData({ ...formData, dimensions: e.target.value })} 
+                                                        placeholder="e.g., 20×15×10 cm"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Weight</label>
+                                                    <input 
+                                                        className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400 outline-none transition-all" 
+                                                        value={formData.weight} 
+                                                        onChange={(e) => setFormData({ ...formData, weight: e.target.value })} 
+                                                        placeholder="e.g., 500g, 1.2kg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Warranty Period</label>
+                                                    <input 
+                                                        className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-blue-400/20 focus:border-blue-400 outline-none transition-all" 
+                                                        value={formData.warranty} 
+                                                        onChange={(e) => setFormData({ ...formData, warranty: e.target.value })} 
+                                                        placeholder="e.g., 1 Year, 6 Months"
+                                                    />
+                                                </div>
+                                                <div className="flex items-center">
+                                                    <label className="flex items-center gap-3 cursor-pointer group">
+                                                        <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${formData.batteryRequired ? 'bg-blue-500 border-blue-500' : 'border-slate-300 group-hover:border-slate-400'}`}>
+                                                            {formData.batteryRequired && <Check size={12} className="text-white" strokeWidth={4} />}
+                                                        </div>
+                                                        <input type="checkbox" className="hidden" checked={formData.batteryRequired} onChange={(e) => setFormData({ ...formData, batteryRequired: e.target.checked })} />
+                                                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Battery Required</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Category Specific Fields */}
+                                        {(formData.category === 'Sports' || formData.category === 'Cards') && (
+                                            <div className="col-span-2 bg-gradient-to-br from-emerald-50 to-green-50/50 rounded-2xl p-6 border border-emerald-200">
+                                                <h3 className="text-xs font-black text-emerald-900 uppercase tracking-widest mb-4">Category Specific</h3>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    {formData.category === 'Sports' && (
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Skill Level</label>
+                                                            <select 
+                                                                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-400 outline-none transition-all"
+                                                                value={formData.skillLevel}
+                                                                onChange={(e) => setFormData({ ...formData, skillLevel: e.target.value })}
+                                                            >
+                                                                <option value="">Select Level</option>
+                                                                <option value="Beginner">Beginner</option>
+                                                                <option value="Intermediate">Intermediate</option>
+                                                                <option value="Advanced">Advanced</option>
+                                                                <option value="Professional">Professional</option>
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    {formData.category === 'Cards' && (
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Number of Players</label>
+                                                            <input 
+                                                                className="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-emerald-400/20 focus:border-emerald-400 outline-none transition-all" 
+                                                                value={formData.numberOfPlayers} 
+                                                                onChange={(e) => setFormData({ ...formData, numberOfPlayers: e.target.value })} 
+                                                                placeholder="e.g., 2-4, 1-6"
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         <div className="col-span-2 flex items-center gap-6 pt-2">
                                             <label className="flex items-center gap-3 cursor-pointer group">

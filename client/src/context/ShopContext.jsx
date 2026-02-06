@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { PRODUCTS as initialMockProducts } from '../data/mockProducts';
+import api, { startHealthMonitoring, getBackendHealth } from '../utils/api';
 
 const ShopContext = createContext();
 
@@ -9,6 +10,7 @@ export const ShopProvider = ({ children }) => {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [lastSynced, setLastSynced] = useState(new Date());
+    const [backendStatus, setBackendStatus] = useState('checking'); // 'checking', 'connected', 'error'
 
     // Global deduplication utility
     const deduplicateProducts = (productArray) => {
@@ -39,6 +41,7 @@ export const ShopProvider = ({ children }) => {
 
     const [users, setUsers] = useState([]); // Not used for auth anymore, but kept for admin dashboard if needed
     const [adminStats, setAdminStats] = useState(null);
+    const [isAuthChecked, setIsAuthChecked] = useState(true); // Auth is checked immediately from localStorage
 
     const [currentUser, setCurrentUser] = useState(() => {
         const saved = localStorage.getItem('currentUser');
@@ -48,11 +51,31 @@ export const ShopProvider = ({ children }) => {
     const [token, setToken] = useState(() => localStorage.getItem('token'));
 
     const [cart, setCart] = useState(() => {
+        // Load user-specific cart if user is logged in
+        const currentUserData = localStorage.getItem('currentUser');
+        const userData = currentUserData ? JSON.parse(currentUserData) : null;
+        const userId = userData?._id || userData?.id;
+        
+        if (userId) {
+            const saved = localStorage.getItem(`cart_${userId}`);
+            return saved ? JSON.parse(saved) : [];
+        }
+        
         const saved = localStorage.getItem('cart');
         return saved ? JSON.parse(saved) : [];
     });
 
     const [wishlist, setWishlist] = useState(() => {
+        // Load user-specific wishlist if user is logged in
+        const currentUserData = localStorage.getItem('currentUser');
+        const userData = currentUserData ? JSON.parse(currentUserData) : null;
+        const userId = userData?._id || userData?.id;
+        
+        if (userId) {
+            const saved = localStorage.getItem(`wishlist_${userId}`);
+            return saved ? JSON.parse(saved) : [];
+        }
+        
         const saved = localStorage.getItem('wishlist');
         return saved ? JSON.parse(saved) : [];
     });
@@ -61,61 +84,64 @@ export const ShopProvider = ({ children }) => {
     useEffect(() => {
         let isMounted = true;
         
+        // Start backend health monitoring
+        startHealthMonitoring();
+        
         const fetchProducts = async () => {
-            // Prevent multiple simultaneous fetches
             if (!isMounted) return;
             
             try {
-                const res = await fetch('/api/products');
-                const data = await res.json();
+                console.log('📦 Fetching products from backend...');
+                const response = await api.get('/api/products');
                 
-                if (!isMounted) return; // Don't update if component unmounted
+                if (!isMounted) return;
                 
-                // Deduplicate products from backend
-                const uniqueProducts = deduplicateProducts(data);
-                
-                // If backend has no products, fallback to mock data for demo
-                if (uniqueProducts.length === 0) {
-                    const all = [
-                        ...initialMockProducts.trending,
-                        ...initialMockProducts.toys,
-                        ...initialMockProducts.sports,
-                        ...(initialMockProducts.cards || []),
-                        ...(initialMockProducts.gifts || [])
-                    ];
-                    const mockWithIds = all.map((p, idx) => ({ 
-                        ...p, 
-                        id: p.id || `mock-${idx}`,
-                        stock: Math.floor(Math.random() * 50) + 5 
-                    }));
-                    setProducts(deduplicateProducts(mockWithIds));
+                if (response.success && Array.isArray(response.data)) {
+                    const uniqueProducts = deduplicateProducts(response.data);
+                    
+                    if (uniqueProducts.length === 0) {
+                        console.log('⚠️  No products in database, using mock data');
+                        loadMockProducts();
+                    } else {
+                        setProducts(uniqueProducts);
+                        setBackendStatus('connected');
+                        console.log(`✅ Loaded ${uniqueProducts.length} products from backend`);
+                    }
+                    setLastSynced(new Date());
+                } else if (response.isNetworkError) {
+                    console.warn('⚠️  Backend unavailable, using mock data');
+                    setBackendStatus('error');
+                    if (products.length === 0) loadMockProducts();
                 } else {
-                    setProducts(uniqueProducts);
+                    throw new Error(response.error || 'Failed to fetch products');
                 }
-                setLastSynced(new Date());
             } catch (error) {
-                console.error("Error fetching products:", error);
-                // Fallback on error only on first load
+                console.error('❌ Error fetching products:', error);
+                setBackendStatus('error');
                 if (isMounted && products.length === 0) {
-                    const all = [
-                        ...initialMockProducts.trending,
-                        ...initialMockProducts.toys,
-                        ...initialMockProducts.sports,
-                        ...(initialMockProducts.cards || []),
-                        ...(initialMockProducts.gifts || [])
-                    ];
-                    const mockWithIds = all.map((p, idx) => ({ 
-                        ...p, 
-                        id: p.id || `mock-${idx}`,
-                        stock: Math.floor(Math.random() * 50) + 5 
-                    }));
-                    setProducts(deduplicateProducts(mockWithIds));
+                    loadMockProducts();
                 }
             } finally {
                 if (isMounted) {
                     setLoading(false);
                 }
             }
+        };
+        
+        const loadMockProducts = () => {
+            const all = [
+                ...initialMockProducts.trending,
+                ...initialMockProducts.toys,
+                ...initialMockProducts.sports,
+                ...(initialMockProducts.cards || []),
+                ...(initialMockProducts.gifts || [])
+            ];
+            const mockWithIds = all.map((p, idx) => ({ 
+                ...p, 
+                id: p.id || `mock-${idx}`,
+                stock: Math.floor(Math.random() * 50) + 5 
+            }));
+            setProducts(deduplicateProducts(mockWithIds));
         };
 
         // Initial fetch
@@ -135,12 +161,24 @@ export const ShopProvider = ({ children }) => {
     }, [orders]);
 
     useEffect(() => {
-        localStorage.setItem('cart', JSON.stringify(cart));
-    }, [cart]);
+        // Save cart with user-specific key if logged in
+        if (currentUser) {
+            const userId = currentUser._id || currentUser.id;
+            localStorage.setItem(`cart_${userId}`, JSON.stringify(cart));
+        } else {
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+    }, [cart, currentUser]);
 
     useEffect(() => {
-        localStorage.setItem('wishlist', JSON.stringify(wishlist));
-    }, [wishlist]);
+        // Save wishlist with user-specific key if logged in
+        if (currentUser) {
+            const userId = currentUser._id || currentUser.id;
+            localStorage.setItem(`wishlist_${userId}`, JSON.stringify(wishlist));
+        } else {
+            localStorage.setItem('wishlist', JSON.stringify(wishlist));
+        }
+    }, [wishlist, currentUser]);
 
     useEffect(() => {
         if (currentUser) {
@@ -169,28 +207,20 @@ export const ShopProvider = ({ children }) => {
     // Product CRUD Functions
     const addProduct = async (newProduct) => {
         try {
-            const res = await fetch('/api/products', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(newProduct)
-            });
+            const response = await api.post('/api/products', newProduct);
 
-            if (res.ok) {
-                const data = await res.json();
+            if (response.success) {
+                const data = response.data;
                 setProducts(prev => deduplicateProducts([data, ...prev]));
                 showNotification(`Product "${data.name}" added successfully!`);
                 return data;
             } else {
-                const errorData = await res.json().catch(() => ({ message: 'Failed to add product' }));
-                throw new Error(errorData.message || 'Failed to add product');
+                throw new Error(response.error || 'Failed to add product');
             }
         } catch (error) {
             console.error('Add product error:', error);
             showNotification(error.message || 'Error adding product', 'error');
-            // Fallback for demo if backend fails or not connected
+            // Fallback for demo if backend fails
             const productWithId = { ...newProduct, id: Date.now(), _id: `local-${Date.now()}` };
             setProducts(prev => deduplicateProducts([productWithId, ...prev]));
             showNotification(`Product "${newProduct.name}" added (Local Mode)!`, 'warning');
@@ -200,17 +230,11 @@ export const ShopProvider = ({ children }) => {
 
     const updateProduct = async (updatedProduct) => {
         try {
-            const res = await fetch(`/api/products/${updatedProduct.id || updatedProduct._id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(updatedProduct)
-            });
+            const productId = updatedProduct.id || updatedProduct._id;
+            const response = await api.put(`/api/products/${productId}`, updatedProduct);
 
-            if (res.ok) {
-                const data = await res.json();
+            if (response.success) {
+                const data = response.data;
                 setProducts(prev => deduplicateProducts(
                     prev.map(p => {
                         const currentId = p._id || p.id;
@@ -220,7 +244,7 @@ export const ShopProvider = ({ children }) => {
                 ));
                 showNotification(`Product "${data.name}" updated!`);
             } else {
-                throw new Error('Failed to update product');
+                throw new Error(response.error || 'Failed to update product');
             }
         } catch (error) {
             console.error(error);
@@ -237,23 +261,16 @@ export const ShopProvider = ({ children }) => {
 
     const deleteProduct = async (productId) => {
         try {
-            const res = await fetch(`/api/products/${productId}`, {
-                method: 'DELETE',
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+            const response = await api.delete(`/api/products/${productId}`);
 
-            if (res.ok) {
-                // Remove product from state using both id and _id for compatibility
+            if (response.success) {
                 setProducts(prev => prev.filter(p => {
                     const currentId = p._id || p.id;
                     return currentId !== productId;
                 }));
                 showNotification(`Product removed.`);
             } else {
-                const errorData = await res.json().catch(() => ({ message: 'Failed to delete product' }));
-                throw new Error(errorData.message || 'Failed to delete product');
+                throw new Error(response.error || 'Failed to delete product');
             }
         } catch (error) {
             console.error('Delete product error:', error);
@@ -343,57 +360,62 @@ export const ShopProvider = ({ children }) => {
     // Authentication Functions
     const login = useCallback(async (email, password) => {
         try {
-            const res = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
-            });
+            console.log('🔐 Attempting login for:', email);
+            
+            const response = await api.post('/api/auth/login', { email, password });
 
-            const contentType = res.headers.get("content-type");
-            if (!contentType || !contentType.includes("application/json")) {
-                const text = await res.text();
-                console.error("Non-JSON response from server:", text);
-                showNotification("Server error: Backend not reachable", "error");
-                return { success: false, message: "Backend not reachable" };
-            }
-
-            const data = await res.json();
-
-            if (res.ok) {
+            if (response.success) {
+                const data = response.data;
+                
+                // Save to state
                 setCurrentUser(data);
                 setToken(data.token);
+                
+                // Save to localStorage for persistence
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('currentUser', JSON.stringify(data));
+                
+                console.log('✅ Login successful, data saved to localStorage');
                 showNotification(`Welcome back, ${data.name}!`);
+                setBackendStatus('connected');
                 return { success: true, user: data };
             } else {
-                showNotification(data.message || "Invalid email or password.", "error");
-                return { success: false, message: data.message };
+                console.error('❌ Login failed:', response.error);
+                showNotification(response.error || "Invalid email or password.", "error");
+                
+                if (response.isNetworkError) {
+                    setBackendStatus('error');
+                }
+                
+                return { success: false, message: response.error };
             }
         } catch (error) {
-            console.error("Login error:", error);
+            console.error("❌ Login error:", error);
             showNotification("Server connection failed.", "error");
+            setBackendStatus('error');
             return { success: false, message: "Server error" };
         }
     }, []);
 
     const logout = () => {
+        console.log('🚪 Logging out user');
         setCurrentUser(null);
         setToken(null);
+        
+        // Clear localStorage
+        localStorage.removeItem('token');
+        localStorage.removeItem('currentUser');
+        
+        console.log('✅ Logout complete, localStorage cleared');
         showNotification("Logged out successfully.");
     };
 
     const updateProfile = async (profileData) => {
         try {
-            const res = await fetch('/api/auth/profile', {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(profileData)
-            });
+            const response = await api.put('/api/auth/profile', profileData);
 
-            if (res.ok) {
-                const data = await res.json();
+            if (response.success) {
+                const data = response.data;
                 setCurrentUser(data);
                 setToken(data.token);
                 localStorage.setItem('token', data.token);
@@ -401,9 +423,8 @@ export const ShopProvider = ({ children }) => {
                 showNotification('Profile updated successfully!');
                 return { success: true, user: data };
             } else {
-                const error = await res.json();
-                showNotification(error.message || 'Failed to update profile');
-                return { success: false, message: error.message };
+                showNotification(response.error || 'Failed to update profile');
+                return { success: false, message: response.error };
             }
         } catch (error) {
             console.error('Profile update error:', error);
@@ -414,34 +435,39 @@ export const ShopProvider = ({ children }) => {
 
     const signup = useCallback(async (userData) => {
         try {
-            const res = await fetch('/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(userData)
-            });
+            console.log('📝 Attempting signup for:', userData.email);
+            
+            const response = await api.post('/api/auth/register', userData);
 
-            const contentType = res.headers.get("content-type");
-            if (!contentType || !contentType.includes("application/json")) {
-                const text = await res.text();
-                console.error("Non-JSON response from server:", text);
-                showNotification("Server error: Backend not reachable", "error");
-                return { success: false, message: "Backend not reachable" };
-            }
-
-            const data = await res.json();
-
-            if (res.ok) {
+            if (response.success) {
+                const data = response.data;
+                
+                // Save to state
                 setCurrentUser(data);
                 setToken(data.token);
+                
+                // Save to localStorage for persistence
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('currentUser', JSON.stringify(data));
+                
+                console.log('✅ Signup successful, data saved to localStorage');
                 showNotification(`Welcome to ToySports, ${data.name}!`);
+                setBackendStatus('connected');
                 return { success: true, user: data };
             } else {
-                showNotification(data.message || "Signup failed.", "error");
-                return { success: false, message: data.message };
+                console.log('❌ Signup failed:', response.error);
+                showNotification(response.error || "Signup failed.", "error");
+                
+                if (response.isNetworkError) {
+                    setBackendStatus('error');
+                }
+                
+                return { success: false, message: response.error };
             }
         } catch (error) {
-            console.error("Signup error:", error);
+            console.error("❌ Signup error:", error);
             showNotification("Server connection failed.", "error");
+            setBackendStatus('error');
             return { success: false, message: "Server error" };
         }
     }, []);
@@ -449,33 +475,23 @@ export const ShopProvider = ({ children }) => {
     // Place Order
     const placeOrder = async (orderData) => {
         try {
-            const res = await fetch('/api/orders', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(orderData)
-            });
+            const response = await api.post('/api/orders', orderData);
 
-            const data = await res.json();
-
-            if (res.ok) {
+            if (response.success) {
                 // Clear cart after successful order
                 setCart([]);
                 localStorage.setItem('cart', JSON.stringify([]));
                 
                 // Refresh products to update stock
-                const productsRes = await fetch('/api/products');
-                if (productsRes.ok) {
-                    const productsData = await productsRes.json();
-                    setProducts(deduplicateProducts(productsData));
+                const productsResponse = await api.get('/api/products');
+                if (productsResponse.success && Array.isArray(productsResponse.data)) {
+                    setProducts(deduplicateProducts(productsResponse.data));
                 }
 
                 showNotification('Order placed successfully!');
                 return true;
             } else {
-                showNotification(data.message || 'Failed to place order', 'error');
+                showNotification(response.error || 'Failed to place order', 'error');
                 return false;
             }
         } catch (error) {
@@ -488,62 +504,63 @@ export const ShopProvider = ({ children }) => {
     // Fetch Admin Stats (for admin users)
     const fetchAdminStats = useCallback(async () => {
         try {
-            const res = await fetch('/api/admin/stats', {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+            const response = await api.get('/api/admin/stats');
 
-            if (res.ok) {
-                const data = await res.json();
-                setAdminStats(data);
-                return data;
+            if (response.success) {
+                setAdminStats(response.data);
+                return response.data;
             }
         } catch (error) {
             console.error('Fetch admin stats error:', error);
         }
         return null;
+    }, []);
+
+    // Fetch My Orders (for current logged-in user)
+    const fetchMyOrders = useCallback(async () => {
+        if (!token) return [];
+        try {
+            const response = await api.get('/api/orders/myorders');
+
+            if (response.success) {
+                setOrders(response.data);
+                return response.data;
+            }
+        } catch (error) {
+            console.error('Fetch my orders error:', error);
+        }
+        return [];
     }, [token]);
 
     // Fetch All Orders (for admin users)
     const fetchAllOrders = useCallback(async () => {
         try {
-            const res = await fetch('/api/orders', {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+            const response = await api.get('/api/orders');
 
-            if (res.ok) {
-                const data = await res.json();
-                setOrders(data);
-                return data;
+            if (response.success) {
+                setOrders(response.data);
+                return response.data;
             }
         } catch (error) {
             console.error('Fetch all orders error:', error);
         }
         return [];
-    }, [token]);
+    }, []);
 
     // Fetch All Users (for admin users)
     const fetchAllUsers = useCallback(async () => {
         try {
-            const res = await fetch('/api/admin/users', {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            });
+            const response = await api.get('/api/admin/users');
 
-            if (res.ok) {
-                const data = await res.json();
-                setUsers(data);
-                return data;
+            if (response.success) {
+                setUsers(response.data);
+                return response.data;
             }
         } catch (error) {
             console.error('Fetch all users error:', error);
         }
         return [];
-    }, [token]);
+    }, []);
 
     const value = {
         products,
@@ -573,8 +590,11 @@ export const ShopProvider = ({ children }) => {
         placeOrder,
         adminStats,
         fetchAdminStats,
+        fetchMyOrders,
         fetchAllOrders,
-        fetchAllUsers
+        fetchAllUsers,
+        backendStatus,  // Expose backend status to components
+        isAuthChecked   // Expose auth check status
     };
 
     return (

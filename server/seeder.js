@@ -86,7 +86,7 @@ const importData = async () => {
             {
                 name: "Luxury Gift Box",
                 price: 59.99,
-                category: "Gift",
+                category: "Gifts",
                 subCategory: "Assorted",
                 age: "All",
                 isNew: false,
@@ -341,6 +341,51 @@ const importData = async () => {
                 colors: ["#FFFFFF"],
                 features: ["Size 5", "FIFA Approved", "Durable Stitching"],
                 stock: 100
+            },
+            // Gift Items
+            {
+                name: "Birthday Party Bundle",
+                price: 79.99,
+                category: "Gifts",
+                subCategory: "Party Supplies",
+                age: "All",
+                isNew: true,
+                image: "/images/products/party_bundle.png",
+                rating: 4.8,
+                reviews: 85,
+                description: "Complete party package with decorations, balloons, party hats, and themed tableware. Perfect for memorable celebrations!",
+                colors: ["#FF69B4", "#FFD700", "#9B59B6"],
+                features: ["Decorations Set", "Serves 12 People", "Reusable Items"],
+                stock: 40
+            },
+            {
+                name: "Premium Chocolate Gift Tower",
+                price: 49.99,
+                category: "Gifts",
+                subCategory: "Gourmet",
+                age: "All",
+                image: "/images/products/chocolate_tower.png",
+                rating: 4.9,
+                reviews: 156,
+                description: "Indulgent tower of artisan chocolates featuring dark, milk, and white chocolate varieties. Elegantly packaged in a keepsake box.",
+                colors: ["#8B4513", "#FFD700"],
+                features: ["Handcrafted", "Premium Packaging", "Multiple Flavors"],
+                stock: 25
+            },
+            {
+                name: "Personalized Photo Album",
+                price: 39.99,
+                category: "Gifts",
+                subCategory: "Keepsakes",
+                age: "All",
+                isTrending: true,
+                image: "/images/products/photo_album.png",
+                rating: 4.7,
+                reviews: 92,
+                description: "Beautiful leather-bound photo album with customizable cover. Holds up to 200 photos with acid-free pages to preserve precious memories.",
+                colors: ["#8B4513", "#000000", "#FFFFFF"],
+                features: ["Leather Bound", "200 Photo Capacity", "Custom Engraving"],
+                stock: 35
             }
         ];
 

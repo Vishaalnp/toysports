@@ -24,8 +24,8 @@ export default {
         },
         // Legacy mappings for compatibility
         candy: {
-          red: '#D4AF37',
-          yellow: '#0F172A',
+          red: '#EF4444',
+          yellow: '#FFD93D',
           blue: '#334155',
           green: '#1E293B',
           purple: '#D4AF37',

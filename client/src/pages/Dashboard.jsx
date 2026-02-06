@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, Package, Heart, Settings, LogOut, Shield, Edit2, Camera, Mail, Phone, MapPin, Calendar, Upload, X } from 'lucide-react';
+import { User, Package, Heart, Settings, LogOut, Shield, Edit2, Camera, Mail, Phone, MapPin, Calendar, Upload, X, Check } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Dashboard = () => {
-    const { currentUser, logout, wishlist, orders, updateProfile } = useShop();
+    const { currentUser, logout, wishlist, orders, updateProfile, fetchMyOrders } = useShop();
     const navigate = useNavigate();
     const [isEditingProfile, setIsEditingProfile] = useState(false);
     const [profileData, setProfileData] = useState({
@@ -17,6 +17,13 @@ const Dashboard = () => {
     });
     const [imagePreview, setImagePreview] = useState(null);
     const fileInputRef = useRef(null);
+
+    // Fetch user's orders on component mount
+    useEffect(() => {
+        if (currentUser) {
+            fetchMyOrders();
+        }
+    }, [currentUser, fetchMyOrders]);
 
     // Update profileData when currentUser changes
     useEffect(() => {
@@ -212,35 +219,159 @@ const Dashboard = () => {
                     </div>
 
                     {/* Content Section */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 text-zinc-400">
-                        {/* Recent Activity */}
-                        <div className="glass-vibrant p-12 rounded-[4rem] shadow-xl relative overflow-hidden group/activity">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                        {/* Recent Orders */}
+                        <div className="glass-vibrant p-8 rounded-[3rem] shadow-xl relative overflow-hidden group/activity">
                             <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-spectra animate-gradient opacity-20"></div>
-                            <h2 className="text-3xl font-black text-primary mb-10 flex items-center gap-5 tracking-tighter uppercase italic">
-                                <Package size={26} className="text-spectra-violet" />
+                            <h2 className="text-2xl font-black text-primary mb-6 flex items-center gap-3 tracking-tight">
+                                <Package size={24} className="text-spectra-violet" />
                                 Order History
                             </h2>
-                            <div className="text-center py-20 bg-white/50 backdrop-blur-sm rounded-[3rem] border border-slate-100 relative overflow-hidden group-hover/activity:border-spectra-violet/30 transition-colors">
-                                <div className="absolute inset-0 bg-gradient-spectra opacity-0 group-hover/activity:opacity-5 transition-opacity duration-1000 animate-gradient"></div>
-                                <Package size={64} className="mx-auto mb-8 opacity-10 text-spectra-violet animate-pulse" />
-                                <p className="font-black text-[11px] tracking-[0.4em] uppercase text-slate-500 italic">No recent orders found.</p>
-                                <Link to="/" className="text-spectra-violet font-black text-[11px] tracking-[0.4em] uppercase mt-8 inline-block hover:text-primary transition-all border-b-2 border-spectra-violet/30 hover:border-spectra-violet animate-pulse">Start Shopping</Link>
-                            </div>
+                            {orders && orders.length > 0 ? (
+                                <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
+                                    {orders.map((order, index) => (
+                                        <motion.div
+                                            key={order._id || order.id || index}
+                                            initial={{ opacity: 0, y: 20 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ delay: index * 0.1 }}
+                                            className="bg-white/60 backdrop-blur-sm p-5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-lg transition-all"
+                                        >
+                                            <div className="flex items-start justify-between mb-3">
+                                                <div>
+                                                    <p className="font-black text-xs text-slate-600 uppercase tracking-wider">
+                                                        Order #{(order._id || order.id).slice(-8)}
+                                                    </p>
+                                                    <p className="text-xs text-slate-500 font-semibold mt-1">
+                                                        {new Date(order.createdAt || order.date).toLocaleDateString('en-US', { 
+                                                            month: 'short', 
+                                                            day: 'numeric', 
+                                                            year: 'numeric' 
+                                                        })}
+                                                    </p>
+                                                </div>
+                                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                                    order.isDelivered 
+                                                        ? 'bg-green-100 text-green-700' 
+                                                        : order.isPaid 
+                                                        ? 'bg-blue-100 text-blue-700' 
+                                                        : 'bg-yellow-100 text-yellow-700'
+                                                }`}>
+                                                    {order.isDelivered ? 'Delivered' : order.isPaid ? 'Paid' : 'Pending'}
+                                                </span>
+                                            </div>
+                                            
+                                            {/* Order Items */}
+                                            {order.orderItems && order.orderItems.length > 0 && (
+                                                <div className="space-y-2 mb-3">
+                                                    {order.orderItems.slice(0, 2).map((item, idx) => (
+                                                        <div key={idx} className="flex items-center gap-3">
+                                                            <img 
+                                                                src={item.image || 'https://placehold.co/50x50/png?text=Product'} 
+                                                                alt={item.name}
+                                                                className="w-12 h-12 rounded-lg object-cover border-2 border-slate-100"
+                                                            />
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-sm font-bold text-slate-800 truncate">
+                                                                    {item.name}
+                                                                </p>
+                                                                <p className="text-xs text-slate-500 font-semibold">
+                                                                    Qty: {item.qty || item.quantity} × ₹{item.price}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    {order.orderItems.length > 2 && (
+                                                        <p className="text-xs text-slate-500 font-semibold ml-15">
+                                                            +{order.orderItems.length - 2} more items
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                            
+                                            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                                                <span className="text-xs font-semibold text-slate-600">Total Amount</span>
+                                                <span className="text-lg font-black text-green-600">
+                                                    ₹{order.totalPrice?.toFixed(2) || order.amount}
+                                                </span>
+                                            </div>
+                                        </motion.div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-16 bg-white/50 backdrop-blur-sm rounded-[2rem] border border-slate-100">
+                                    <Package size={48} className="mx-auto mb-4 opacity-20 text-spectra-violet" />
+                                    <p className="font-bold text-sm text-slate-500">No orders yet</p>
+                                    <Link to="/" className="text-spectra-violet font-bold text-xs mt-4 inline-block hover:text-primary transition-all">
+                                        Start Shopping
+                                    </Link>
+                                </div>
+                            )}
                         </div>
 
                         {/* Wishlist Preview */}
-                        <div className="glass-vibrant p-12 rounded-[4rem] shadow-xl relative overflow-hidden group/targets">
+                        <div className="glass-vibrant p-8 rounded-[3rem] shadow-xl relative overflow-hidden group/wishlist">
                             <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-spectra animate-gradient opacity-20"></div>
-                            <h2 className="text-3xl font-black text-primary mb-10 flex items-center gap-5 tracking-tighter uppercase italic">
-                                <Heart size={26} className="text-spectra-rose" />
+                            <h2 className="text-2xl font-black text-primary mb-6 flex items-center gap-3 tracking-tight">
+                                <Heart size={24} className="text-spectra-rose" />
                                 Your Wishlist
                             </h2>
-                            <div className="text-center py-20 bg-white/50 backdrop-blur-sm rounded-[3rem] border border-slate-100 relative overflow-hidden group-hover/targets:border-spectra-rose/30 transition-colors">
-                                <div className="absolute inset-0 bg-gradient-spectra opacity-0 group-hover/targets:opacity-5 transition-opacity duration-1000 animate-gradient"></div>
-                                <Heart size={64} className="mx-auto mb-8 opacity-10 text-spectra-rose animate-pulse" />
-                                <p className="font-black text-[11px] tracking-[0.4em] uppercase text-slate-500 italic">Your wishlist is currently empty.</p>
-                                <Link to="/category/toys" className="text-spectra-rose font-black text-[11px] tracking-[0.4em] uppercase mt-8 inline-block hover:text-primary transition-all border-b-2 border-spectra-rose/30 hover:border-spectra-rose animate-pulse">Explore Products</Link>
-                            </div>
+                            {wishlist && wishlist.length > 0 ? (
+                                <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
+                                    {wishlist.map((item, index) => (
+                                        <motion.div
+                                            key={item._id || item.id || index}
+                                            initial={{ opacity: 0, y: 20 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ delay: index * 0.1 }}
+                                            className="bg-white/60 backdrop-blur-sm p-5 rounded-2xl border border-slate-200 hover:border-pink-300 hover:shadow-lg transition-all group/item"
+                                        >
+                                            <div className="flex items-start gap-4">
+                                                <Link to={`/product/${item._id || item.id}`} className="flex-shrink-0">
+                                                    <img 
+                                                        src={item.image || 'https://placehold.co/100x100/png?text=Product'} 
+                                                        alt={item.name}
+                                                        className="w-20 h-20 rounded-xl object-cover border-2 border-slate-100 group-hover/item:scale-110 transition-transform"
+                                                    />
+                                                </Link>
+                                                <div className="flex-1 min-w-0">
+                                                    <Link to={`/product/${item._id || item.id}`}>
+                                                        <h3 className="text-sm font-black text-slate-800 mb-1 truncate hover:text-blue-600 transition-colors">
+                                                            {item.name}
+                                                        </h3>
+                                                    </Link>
+                                                    <p className="text-xs text-slate-500 font-semibold mb-2">
+                                                        {item.category}
+                                                    </p>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-lg font-black text-green-600">
+                                                            ₹{item.price}
+                                                        </span>
+                                                        {item.originalPrice && item.originalPrice > item.price && (
+                                                            <span className="text-xs text-slate-400 line-through font-semibold">
+                                                                ₹{item.originalPrice}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {item.stock !== undefined && (
+                                                        <p className={`text-xs font-bold mt-2 ${item.stock > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {item.stock > 0 ? `${item.stock} in stock` : 'Out of stock'}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-16 bg-white/50 backdrop-blur-sm rounded-[2rem] border border-slate-100">
+                                    <Heart size={48} className="mx-auto mb-4 opacity-20 text-spectra-rose" />
+                                    <p className="font-bold text-sm text-slate-500">Your wishlist is empty</p>
+                                    <Link to="/category/toys" className="text-spectra-rose font-bold text-xs mt-4 inline-block hover:text-primary transition-all">
+                                        Explore Products
+                                    </Link>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -251,119 +382,152 @@ const Dashboard = () => {
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
-                                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+                                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-br from-black/60 via-purple-900/30 to-black/60 backdrop-blur-md"
                                 onClick={() => setIsEditingProfile(false)}
                             >
                                 <motion.div
-                                    initial={{ scale: 0.9, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    exit={{ scale: 0.9, opacity: 0 }}
+                                    initial={{ scale: 0.9, y: 20, opacity: 0 }}
+                                    animate={{ scale: 1, y: 0, opacity: 1 }}
+                                    exit={{ scale: 0.9, y: 20, opacity: 0 }}
+                                    transition={{ type: "spring", damping: 25, stiffness: 300 }}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="glass-vibrant rounded-[3rem] p-12 w-full max-w-2xl shadow-2xl relative overflow-hidden"
+                                    className="bg-gradient-to-br from-white via-blue-50/50 to-purple-50/50 rounded-[2.5rem] p-10 w-full max-w-2xl shadow-2xl relative overflow-hidden border-4 border-white/50"
                                 >
-                                    <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-spectra animate-gradient"></div>
+                                    {/* Animated Background Elements */}
+                                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 animate-gradient"></div>
+                                    <div className="absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl"></div>
+                                    <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-gradient-to-br from-pink-400/20 to-orange-400/20 rounded-full blur-3xl"></div>
                                     
-                                    <h2 className="text-4xl font-black text-primary mb-8 tracking-tighter uppercase italic">
-                                        Edit Profile<span className="text-gradient">.</span>
-                                    </h2>
-
-                                    <div className="space-y-6">
-                                        {/* Profile Picture Upload */}
-                                        <div>
-                                            <label className="block text-[10px] font-black text-slate-400 mb-3 tracking-[0.3em] uppercase">Profile Picture</label>
-                                            <div className="flex items-center gap-6">
-                                                <div className="relative group">
-                                                    <div className="w-24 h-24 rounded-2xl overflow-hidden shadow-lg border-4 border-white">
-                                                        <img 
-                                                            src={imagePreview || profileData.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileData.name || 'User')}&background=random&size=200`}
-                                                            alt="Profile Preview"
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    </div>
-                                                    {imagePreview && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={handleRemoveImage}
-                                                            className="absolute -top-2 -right-2 w-8 h-8 bg-spectra-rose text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-10"
-                                                        >
-                                                            <X size={16} />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                                <div className="flex-1">
-                                                    <input
-                                                        ref={fileInputRef}
-                                                        type="file"
-                                                        accept="image/*"
-                                                        onChange={handleImageUpload}
-                                                        className="hidden"
-                                                        id="profile-image-upload"
-                                                    />
-                                                    <label
-                                                        htmlFor="profile-image-upload"
-                                                        className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-slate-200 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-50 hover:border-spectra-cyan transition-all cursor-pointer"
-                                                    >
-                                                        <Upload size={16} className="text-spectra-cyan" />
-                                                        Upload New Photo
-                                                    </label>
-                                                    <p className="text-xs text-slate-400 mt-2 font-medium">JPG, PNG or GIF (max 5MB)</p>
-                                                </div>
+                                    {/* Close Button */}
+                                    <button
+                                        onClick={() => setIsEditingProfile(false)}
+                                        className="absolute top-6 right-6 w-10 h-10 bg-white/80 hover:bg-white text-slate-600 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-all z-10"
+                                    >
+                                        <X size={20} />
+                                    </button>
+                                    
+                                    <div className="relative z-10">
+                                        <div className="flex items-center gap-3 mb-8">
+                                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+                                                <User size={24} className="text-white" />
+                                            </div>
+                                            <div>
+                                                <h2 className="text-3xl font-black text-slate-900 tracking-tight">
+                                                    Edit Profile
+                                                </h2>
+                                                <p className="text-sm text-slate-500 font-semibold">Update your personal information</p>
                                             </div>
                                         </div>
 
-                                        <div>
-                                            <label className="block text-[10px] font-black text-slate-400 mb-3 tracking-[0.3em] uppercase">Full Name</label>
-                                            <input
-                                                type="text"
-                                                value={profileData.name}
-                                                onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
-                                                className="w-full px-6 py-4 rounded-2xl bg-white/70 border border-slate-200 focus:border-spectra-cyan focus:ring-4 focus:ring-spectra-cyan/5 outline-none transition-all font-bold text-sm"
-                                            />
-                                        </div>
+                                        <div className="space-y-5">
+                                            {/* Profile Picture Upload */}
+                                            <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-6 border border-white/80 shadow-sm">
+                                                <label className="block text-xs font-black text-slate-600 mb-4 tracking-wider uppercase flex items-center gap-2">
+                                                    <Camera size={14} className="text-blue-500" />
+                                                    Profile Picture
+                                                </label>
+                                                <div className="flex items-center gap-6">
+                                                    <div className="relative group">
+                                                        <div className="w-24 h-24 rounded-2xl overflow-hidden shadow-xl border-4 border-white ring-2 ring-blue-500/20">
+                                                            <img 
+                                                                src={imagePreview || profileData.profileImage || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileData.name || 'User')}&background=random&size=200`}
+                                                                alt="Profile Preview"
+                                                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                                                            />
+                                                        </div>
+                                                        {imagePreview && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleRemoveImage}
+                                                                className="absolute -top-2 -right-2 w-8 h-8 bg-gradient-to-br from-red-500 to-pink-500 text-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-transform z-10"
+                                                            >
+                                                                <X size={16} />
+                                                            </button>
+                                                        )}
+                                                        <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-500/0 to-purple-500/0 group-hover:from-blue-500/10 group-hover:to-purple-500/10 transition-all"></div>
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        <input
+                                                            ref={fileInputRef}
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={handleImageUpload}
+                                                            className="hidden"
+                                                            id="profile-image-upload"
+                                                        />
+                                                        <label
+                                                            htmlFor="profile-image-upload"
+                                                            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl font-bold text-xs hover:shadow-lg hover:scale-105 transition-all cursor-pointer"
+                                                        >
+                                                            <Upload size={16} />
+                                                            Upload New Photo
+                                                        </label>
+                                                        <p className="text-xs text-slate-500 mt-2 font-semibold">JPG, PNG or GIF (max 5MB)</p>
+                                                    </div>
+                                                </div>
+                                            </div>
 
-                                        <div>
-                                            <label className="block text-[10px] font-black text-slate-400 mb-3 tracking-[0.3em] uppercase">Email</label>
-                                            <input
-                                                type="email"
-                                                value={profileData.email}
-                                                onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
-                                                className="w-full px-6 py-4 rounded-2xl bg-white/70 border border-slate-200 focus:border-spectra-cyan focus:ring-4 focus:ring-spectra-cyan/5 outline-none transition-all font-bold text-sm"
-                                            />
-                                        </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="col-span-2">
+                                                    <label className="block text-xs font-black text-slate-600 mb-2 tracking-wider uppercase">Full Name</label>
+                                                    <input
+                                                        type="text"
+                                                        value={profileData.name}
+                                                        onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                                                        className="w-full px-5 py-3.5 rounded-xl bg-white/80 border-2 border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-semibold text-sm shadow-sm"
+                                                        placeholder="Enter your full name"
+                                                    />
+                                                </div>
 
-                                        <div>
-                                            <label className="block text-[10px] font-black text-slate-400 mb-3 tracking-[0.3em] uppercase">Phone</label>
-                                            <input
-                                                type="tel"
-                                                value={profileData.phone}
-                                                onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
-                                                className="w-full px-6 py-4 rounded-2xl bg-white/70 border border-slate-200 focus:border-spectra-cyan focus:ring-4 focus:ring-spectra-cyan/5 outline-none transition-all font-bold text-sm"
-                                            />
-                                        </div>
+                                                <div>
+                                                    <label className="block text-xs font-black text-slate-600 mb-2 tracking-wider uppercase">Email</label>
+                                                    <input
+                                                        type="email"
+                                                        value={profileData.email}
+                                                        onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                                                        className="w-full px-5 py-3.5 rounded-xl bg-white/80 border-2 border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-semibold text-sm shadow-sm"
+                                                        placeholder="your@email.com"
+                                                    />
+                                                </div>
 
-                                        <div>
-                                            <label className="block text-[10px] font-black text-slate-400 mb-3 tracking-[0.3em] uppercase">Address</label>
-                                            <textarea
-                                                value={profileData.address}
-                                                onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
-                                                rows="3"
-                                                className="w-full px-6 py-4 rounded-2xl bg-white/70 border border-slate-200 focus:border-spectra-cyan focus:ring-4 focus:ring-spectra-cyan/5 outline-none transition-all font-bold text-sm resize-none"
-                                            />
-                                        </div>
+                                                <div>
+                                                    <label className="block text-xs font-black text-slate-600 mb-2 tracking-wider uppercase">Phone</label>
+                                                    <input
+                                                        type="tel"
+                                                        value={profileData.phone}
+                                                        onChange={(e) => setProfileData({ ...profileData, phone: e.target.value })}
+                                                        className="w-full px-5 py-3.5 rounded-xl bg-white/80 border-2 border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-semibold text-sm shadow-sm"
+                                                        placeholder="+91 1234567890"
+                                                    />
+                                                </div>
 
-                                        <div className="flex gap-4 pt-4">
-                                            <button
-                                                onClick={handleSaveProfile}
-                                                className="flex-1 py-4 bg-spectra-cyan text-white rounded-2xl font-black text-xs tracking-[0.3em] uppercase hover:bg-spectra-cyan/80 transition-all shadow-lg"
-                                            >
-                                                Save Changes
-                                            </button>
-                                            <button
-                                                onClick={() => setIsEditingProfile(false)}
-                                                className="flex-1 py-4 bg-white border border-slate-200 text-slate-600 rounded-2xl font-black text-xs tracking-[0.3em] uppercase hover:bg-slate-50 transition-all"
-                                            >
-                                                Cancel
-                                            </button>
+                                                <div className="col-span-2">
+                                                    <label className="block text-xs font-black text-slate-600 mb-2 tracking-wider uppercase">Address</label>
+                                                    <textarea
+                                                        value={profileData.address}
+                                                        onChange={(e) => setProfileData({ ...profileData, address: e.target.value })}
+                                                        rows="3"
+                                                        className="w-full px-5 py-3.5 rounded-xl bg-white/80 border-2 border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all font-semibold text-sm resize-none shadow-sm"
+                                                        placeholder="Enter your address"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="flex gap-3 pt-4">
+                                                <button
+                                                    onClick={handleSaveProfile}
+                                                    className="flex-1 py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl font-black text-sm tracking-wider uppercase hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center gap-2"
+                                                >
+                                                    <Check size={18} />
+                                                    Save Changes
+                                                </button>
+                                                <button
+                                                    onClick={() => setIsEditingProfile(false)}
+                                                    className="px-8 py-4 bg-white border-2 border-slate-200 text-slate-600 rounded-xl font-black text-sm tracking-wider uppercase hover:bg-slate-50 hover:border-slate-300 transition-all"
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </motion.div>

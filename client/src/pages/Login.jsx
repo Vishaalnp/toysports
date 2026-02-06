@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useShop } from '../context/ShopContext';
 import Button from '../components/ui/Button';
+import { pingBackend } from '../utils/api';
 
 const Login = () => {
     const { login } = useShop();
@@ -20,8 +21,8 @@ const Login = () => {
         // Check backend connection on mount
         const checkBackend = async () => {
             try {
-                const response = await fetch('/api/products', { method: 'HEAD' });
-                setBackendStatus(response.ok ? 'connected' : 'error');
+                const isConnected = await pingBackend();
+                setBackendStatus(isConnected ? 'connected' : 'error');
             } catch (err) {
                 setBackendStatus('error');
             }
@@ -80,12 +81,7 @@ const Login = () => {
                 <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-candy-pink/10 blur-[80px] rounded-full group-hover/login:scale-125 transition-transform duration-1000"></div>
 
                 <div className="text-center mb-12 relative z-10">
-                    <div className="flex justify-center mb-8">
-                        <div className="relative w-24 h-24 bg-white border-4 border-slate-50 rounded-full flex items-center justify-center overflow-hidden font-black text-4xl shadow-lg group/logo cursor-pointer hover:scale-110 transition-transform duration-500 hover:rotate-12">
-                            <span className="relative z-10 text-candy-blue">TW</span>
-                            <div className="absolute inset-0 bg-candy-yellow/20 group-hover/logo:opacity-100 transition-opacity duration-500"></div>
-                        </div>
-                    </div>
+                    
                     <div className="flex flex-col items-center gap-4 mb-4">
                         <span className="w-12 h-[6px] bg-candy-yellow rounded-full animate-pulse"></span>
                         <h1 className="text-5xl font-black text-primary mb-2 tracking-tight uppercase">Login<span className="text-candy-red">.</span></h1>

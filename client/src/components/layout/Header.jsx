@@ -19,14 +19,24 @@ const Header = () => {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    const navLinks = [
-        { path: '/', label: 'Home' },
-        { path: '/category/toys', label: 'Toys' },
-        { path: '/category/sports', label: 'Sports' },
-        { path: '/category/cards', label: 'Cards' },
-        { path: '/category/gifts', label: 'Gifts' },
-        { path: '/about', label: 'About' },
-    ];
+    const navLinks = currentUser?.role === 'admin' 
+        ? [
+            { path: '/admin', label: 'Admin Panel' },
+            { path: '/', label: 'Home' },
+            { path: '/category/toys', label: 'Toys' },
+            { path: '/category/sports', label: 'Sports' },
+            { path: '/category/cards', label: 'Cards' },
+            { path: '/category/gifts', label: 'Gifts' },
+            { path: '/about', label: 'About' },
+        ]
+        : [
+            { path: '/', label: 'Home' },
+            { path: '/category/toys', label: 'Toys' },
+            { path: '/category/sports', label: 'Sports' },
+            { path: '/category/cards', label: 'Cards' },
+            { path: '/category/gifts', label: 'Gifts' },
+            { path: '/about', label: 'About' },
+        ];
 
     // Dynamic styles based on scroll and page
     const headerClass = `fixed top-0 left-0 w-full z-50 transition-all duration-500 ${

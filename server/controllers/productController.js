@@ -1,11 +1,23 @@
 const Product = require('../models/Product');
+const mongoose = require('mongoose');
 
 // @desc    Fetch all products
 // @route   GET /api/products
 // @access  Public
 const getProducts = async (req, res) => {
-    const products = await Product.find({});
-    res.json(products);
+    try {
+        // Check if database is connected
+        if (mongoose.connection.readyState !== 1) {
+            console.warn('⚠️  Database not connected, returning empty product list');
+            return res.status(200).json([]);
+        }
+        
+        const products = await Product.find({});
+        res.status(200).json(products);
+    } catch (error) {
+        console.error('Error fetching products:', error);
+        res.status(200).json([]); // Return empty array instead of error
+    }
 };
 
 // @desc    Fetch single product

@@ -50,8 +50,10 @@ const ProductCard = ({ product }) => {
                         onClick={handleToggleWishlist}
                         className={`absolute top-4 right-4 z-20 p-2 rounded-full backdrop-blur-md border-2 transition-all duration-300 ${
                             isLiked 
-                            ? 'bg-candy-pink text-white border-candy-pink shadow-md' 
-                            : 'bg-white/80 border-slate-100 text-slate-400 hover:text-candy-pink hover:border-candy-pink hover:bg-white'
+                            ? 'bg-red-500 text-white border-red-500' 
+                            
+                            : 'text-slate-400 hover:text-red-500 hover:border-red-500'
+
                         }`}
                     >
                         <Heart size={18} className={isLiked ? 'fill-current' : ''} strokeWidth={2.5} />

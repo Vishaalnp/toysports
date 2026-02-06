@@ -89,7 +89,31 @@ const CartPage = () => {
                                             >
                                                 <Minus className="w-4 h-4" />
                                             </button>
-                                            <span className="font-black text-primary w-6 text-center text-lg">{item.quantity}</span>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                value={item.quantity}
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    // Allow empty input temporarily
+                                                    if (value === '') {
+                                                        return;
+                                                    }
+                                                    const newQty = parseInt(value);
+                                                    // Display whatever user types (20, 90, etc.)
+                                                    if (!isNaN(newQty) && newQty >= 1) {
+                                                        updateQuantity(item._id || item.id, item.selectedColor, newQty);
+                                                    }
+                                                }}
+                                                onBlur={(e) => {
+                                                    // On blur, ensure minimum value of 1
+                                                    const value = parseInt(e.target.value);
+                                                    if (isNaN(value) || value < 1) {
+                                                        updateQuantity(item._id || item.id, item.selectedColor, 1);
+                                                    }
+                                                }}
+                                                className="font-black text-primary w-14 text-center text-lg bg-transparent border-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            />
                                             <button
                                                 onClick={() => updateQuantity(item._id || item.id, item.selectedColor, item.quantity + 1)}
                                                 className="w-10 h-10 flex items-center justify-center rounded-xl bg-white border-2 border-slate-100 text-slate-400 hover:text-candy-green hover:border-candy-green transition-all"
@@ -132,7 +156,7 @@ const CartPage = () => {
                                 </div>
                                 <button 
                                     onClick={() => navigate('/checkout')}
-                                    className="w-full py-6 bg-candy-yellow text-primary rounded-2xl font-black text-sm tracking-widest uppercase hover:bg-candy-yellow/90 transition-all shadow-lg hover:shadow-candy-yellow/30 hover:-translate-y-1 transform active:scale-95 mb-6"
+                                    className="w-full py-6 bg-candy-yellow text-white rounded-2xl font-black text-sm tracking-widest uppercase hover:bg-candy-yellow/90 transition-all shadow-lg hover:shadow-candy-yellow/30 hover:-translate-y-1 transform active:scale-95 mb-6"
                                 >
                                     Proceed to Checkout
                                 </button>

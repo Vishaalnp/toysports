@@ -49,12 +49,21 @@ const AnimatedRoutes = () => {
 
 // Separated content to use ShopContext
 const AppContent = () => {
-  const { notification } = useShop();
+  const { notification, isAuthChecked } = useShop();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Only show header on home page
-  // const showHeader = location.pathname === '/';
+  // Show loading screen while checking auth
+  if (!isAuthChecked) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-lg font-semibold text-gray-700">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen font-sans text-primary">
@@ -65,7 +74,6 @@ const AppContent = () => {
         <AnimatedRoutes />
       </main>
       <Footer />
-
     </div>
   );
 };
