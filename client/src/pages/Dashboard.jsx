@@ -1,13 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { User, Package, Heart, Settings, LogOut, Shield, Edit2, Camera, Mail, Phone, MapPin, Calendar, Upload, X, Check } from 'lucide-react';
+import { User, Package, Heart, Settings, LogOut, Edit2, Camera, Mail, Phone, MapPin, Calendar, Upload, X, Check, Truck, FileText, XCircle, Download, Eye } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/ShopContext';
 import { motion, AnimatePresence } from 'framer-motion';
+import { generateInvoice } from '../utils/invoiceGenerator';
 
 const Dashboard = () => {
-    const { currentUser, logout, wishlist, orders, updateProfile, fetchMyOrders } = useShop();
+    const { currentUser, logout, wishlist, orders, updateProfile, fetchMyOrders, cancelOrder, getOrderTracking } = useShop();
     const navigate = useNavigate();
     const [isEditingProfile, setIsEditingProfile] = useState(false);
+    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [showTrackingModal, setShowTrackingModal] = useState(false);
+    const [showCancelModal, setShowCancelModal] = useState(false);
+    const [trackingData, setTrackingData] = useState(null);
+    const [cancelReason, setCancelReason] = useState('');
     const [profileData, setProfileData] = useState({
         name: currentUser?.name || '',
         email: currentUser?.email || '',
@@ -92,6 +98,40 @@ const Dashboard = () => {
             setIsEditingProfile(false);
             setImagePreview(null);
         }
+    };
+
+    // Order Tracking Handler
+    const handleTrackOrder = async (order) => {
+        setSelectedOrder(order);
+        const result = await getOrderTracking(order._id || order.id);
+        if (result.success) {
+            setTrackingData(result.data);
+            setShowTrackingModal(true);
+        }
+    };
+
+    // Cancel Order Handler
+    const handleCancelOrder = (order) => {
+        setSelectedOrder(order);
+        setShowCancelModal(true);
+    };
+
+    const confirmCancelOrder = async () => {
+        if (!selectedOrder) return;
+        
+        const result = await cancelOrder(selectedOrder._id || selectedOrder.id, cancelReason);
+        if (result.success) {
+            setShowCancelModal(false);
+            setCancelReason('');
+            setSelectedOrder(null);
+            // Refresh orders
+            fetchMyOrders();
+        }
+    };
+
+    // Download Invoice Handler
+    const handleDownloadInvoice = (order) => {
+        generateInvoice(order, currentUser);
     };
 
     const formatDate = (dateString) => {
@@ -182,12 +222,6 @@ const Dashboard = () => {
                                 <Edit2 size={18} />
                                 EDIT PROFILE
                             </button>
-                            {user.role === 'admin' && (
-                                <Link to="/admin" className="flex items-center gap-3 px-8 py-5 rounded-2xl bg-primary text-white hover:bg-slate-800 transition-all text-[10px] font-black tracking-[0.3em] uppercase shadow-lg">
-                                    <Shield size={18} />
-                                    ADMIN PANEL
-                                </Link>
-                            )}
                             <button onClick={handleLogout} className="flex items-center gap-3 px-8 py-5 rounded-2xl bg-white border border-slate-100 text-spectra-rose hover:bg-spectra-rose hover:text-white hover:border-transparent transition-all text-[10px] font-black tracking-[0.3em] uppercase shadow-lg">
                                 <LogOut size={18} />
                                 LOG OUT
@@ -251,13 +285,19 @@ const Dashboard = () => {
                                                     </p>
                                                 </div>
                                                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                                    order.isDelivered 
+                                                    order.orderStatus === 'Delivered' || order.isDelivered 
                                                         ? 'bg-green-100 text-green-700' 
+                                                        : order.orderStatus === 'Cancelled' || order.isCancelled
+                                                        ? 'bg-red-100 text-red-700'
+                                                        : order.orderStatus === 'Shipped'
+                                                        ? 'bg-blue-100 text-blue-700'
+                                                        : order.orderStatus === 'Processing'
+                                                        ? 'bg-yellow-100 text-yellow-700'
                                                         : order.isPaid 
                                                         ? 'bg-blue-100 text-blue-700' 
                                                         : 'bg-yellow-100 text-yellow-700'
                                                 }`}>
-                                                    {order.isDelivered ? 'Delivered' : order.isPaid ? 'Paid' : 'Pending'}
+                                                    {order.orderStatus || (order.isDelivered ? 'Delivered' : order.isPaid ? 'Paid' : 'Pending')}
                                                 </span>
                                             </div>
                                             
@@ -289,11 +329,38 @@ const Dashboard = () => {
                                                 </div>
                                             )}
                                             
-                                            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                                            <div className="flex items-center justify-between pt-3 border-t border-slate-100 mb-3">
                                                 <span className="text-xs font-semibold text-slate-600">Total Amount</span>
                                                 <span className="text-lg font-black text-green-600">
                                                     ₹{order.totalPrice?.toFixed(2) || order.amount}
                                                 </span>
+                                            </div>
+                                            
+                                            {/* Action Buttons */}
+                                            <div className="flex gap-2 flex-wrap">
+                                                <button
+                                                    onClick={() => handleTrackOrder(order)}
+                                                    className="flex-1 min-w-[120px] px-3 py-2 bg-blue-100 text-blue-700 rounded-lg text-xs font-bold hover:bg-blue-200 transition-colors flex items-center justify-center gap-1"
+                                                >
+                                                    <Truck size={14} />
+                                                    Track Order
+                                                </button>
+                                                {(!order.isCancelled && !order.isDelivered && order.orderStatus !== 'Delivered' && order.orderStatus !== 'Cancelled' && order.orderStatus !== 'Shipped') && (
+                                                    <button
+                                                        onClick={() => handleCancelOrder(order)}
+                                                        className="flex-1 min-w-[120px] px-3 py-2 bg-red-100 text-red-700 rounded-lg text-xs font-bold hover:bg-red-200 transition-colors flex items-center justify-center gap-1"
+                                                    >
+                                                        <XCircle size={14} />
+                                                        Cancel
+                                                    </button>
+                                                )}
+                                                <button
+                                                    onClick={() => handleDownloadInvoice(order)}
+                                                    className="flex-1 min-w-[120px] px-3 py-2 bg-green-100 text-green-700 rounded-lg text-xs font-bold hover:bg-green-200 transition-colors flex items-center justify-center gap-1"
+                                                >
+                                                    <Download size={14} />
+                                                    Invoice
+                                                </button>
                                             </div>
                                         </motion.div>
                                     ))}
@@ -528,6 +595,172 @@ const Dashboard = () => {
                                                     Cancel
                                                 </button>
                                             </div>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Order Tracking Modal */}
+                    <AnimatePresence>
+                        {showTrackingModal && selectedOrder && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+                                onClick={() => setShowTrackingModal(false)}
+                            >
+                                <motion.div
+                                    initial={{ scale: 0.9, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={{ scale: 0.9, opacity: 0 }}
+                                    className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className="p-6 border-b border-slate-200">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <h3 className="text-2xl font-black text-slate-800">Order Tracking</h3>
+                                                <p className="text-slate-600 mt-1">Order #{selectedOrder._id.slice(-8).toUpperCase()}</p>
+                                            </div>
+                                            <button
+                                                onClick={() => setShowTrackingModal(false)}
+                                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                            >
+                                                <XCircle size={24} className="text-slate-400" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-6">
+                                        {/* Current Status */}
+                                        <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl">
+                                            <div className="flex items-center gap-3">
+                                                <Truck className="text-blue-600" size={24} />
+                                                <div>
+                                                    <p className="text-sm text-slate-600">Current Status</p>
+                                                    <p className="text-xl font-black text-slate-800">{selectedOrder.orderStatus}</p>
+                                                </div>
+                                            </div>
+                                            {trackingData?.trackingNumber && (
+                                                <div className="mt-3 pt-3 border-t border-blue-200">
+                                                    <p className="text-sm text-slate-600">Tracking Number: <span className="font-bold text-slate-800">{trackingData.trackingNumber}</span></p>
+                                                    {trackingData.courierName && (
+                                                        <p className="text-sm text-slate-600 mt-1">Courier: <span className="font-bold text-slate-800">{trackingData.courierName}</span></p>
+                                                    )}
+                                                    {trackingData.estimatedDelivery && (
+                                                        <p className="text-sm text-slate-600 mt-1">Estimated Delivery: <span className="font-bold text-slate-800">{new Date(trackingData.estimatedDelivery).toLocaleDateString()}</span></p>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Status Timeline */}
+                                        <div className="space-y-4">
+                                            <h4 className="font-black text-slate-800">Order Timeline</h4>
+                                            {trackingData?.statusHistory && trackingData.statusHistory.length > 0 ? (
+                                                <div className="relative">
+                                                    <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-500 to-purple-500"></div>
+                                                    {trackingData.statusHistory.map((status, index) => (
+                                                        <div key={index} className="relative pl-12 pb-6 last:pb-0">
+                                                            <div className="absolute left-0 w-8 h-8 bg-white border-4 border-blue-500 rounded-full flex items-center justify-center">
+                                                                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                                                            </div>
+                                                            <div className="bg-white border-2 border-slate-200 rounded-xl p-4 hover:border-blue-300 transition-all">
+                                                                <p className="font-bold text-slate-800">{status.status}</p>
+                                                                <p className="text-sm text-slate-600 mt-1">{new Date(status.timestamp).toLocaleString()}</p>
+                                                                {status.note && (
+                                                                    <p className="text-sm text-slate-500 mt-2 italic">{status.note}</p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <div className="text-center py-8 text-slate-500">
+                                                    <Truck size={48} className="mx-auto mb-3 opacity-50" />
+                                                    <p>No tracking updates available yet</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Order Cancellation Modal */}
+                    <AnimatePresence>
+                        {showCancelModal && selectedOrder && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+                                onClick={() => setShowCancelModal(false)}
+                            >
+                                <motion.div
+                                    initial={{ scale: 0.9, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={{ scale: 0.9, opacity: 0 }}
+                                    className="bg-white rounded-2xl shadow-2xl max-w-md w-full"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className="p-6 border-b border-slate-200">
+                                        <div className="flex justify-between items-center">
+                                            <h3 className="text-2xl font-black text-slate-800">Cancel Order</h3>
+                                            <button
+                                                onClick={() => setShowCancelModal(false)}
+                                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                            >
+                                                <XCircle size={24} className="text-slate-400" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-6">
+                                        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl">
+                                            <p className="text-sm text-red-800">
+                                                <strong>Warning:</strong> This action cannot be undone. Your order will be cancelled and stock will be restored.
+                                            </p>
+                                        </div>
+
+                                        <div className="mb-6">
+                                            <label className="block text-sm font-bold text-slate-700 mb-2">
+                                                Reason for Cancellation *
+                                            </label>
+                                            <select
+                                                value={cancelReason}
+                                                onChange={(e) => setCancelReason(e.target.value)}
+                                                className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                                            >
+                                                <option value="">Select a reason...</option>
+                                                <option value="Changed my mind">Changed my mind</option>
+                                                <option value="Found better price elsewhere">Found better price elsewhere</option>
+                                                <option value="Ordered by mistake">Ordered by mistake</option>
+                                                <option value="Delivery time too long">Delivery time too long</option>
+                                                <option value="Want to change items">Want to change items</option>
+                                                <option value="Financial reasons">Financial reasons</option>
+                                                <option value="Other">Other</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="flex gap-3">
+                                            <button
+                                                onClick={confirmCancelOrder}
+                                                disabled={!cancelReason}
+                                                className="flex-1 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl font-black text-sm tracking-wider uppercase hover:shadow-xl hover:scale-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                            >
+                                                Confirm Cancellation
+                                            </button>
+                                            <button
+                                                onClick={() => setShowCancelModal(false)}
+                                                className="px-8 py-4 bg-white border-2 border-slate-200 text-slate-600 rounded-xl font-black text-sm tracking-wider uppercase hover:bg-slate-50 hover:border-slate-300 transition-all"
+                                            >
+                                                Keep Order
+                                            </button>
                                         </div>
                                     </div>
                                 </motion.div>

@@ -15,17 +15,37 @@ import OrderDetailsModal from './OrderDetailsModal';
 import PromotionManager from './PromotionManager';
 
 const EnhancedAdminDashboard = () => {
-    const { products, orders, users, adminStats, fetchAdminStats } = useShop();
+    const { products, orders, users, adminStats, fetchAdminStats, fetchAllOrders, fetchAllUsers } = useShop();
     const [notifications, setNotifications] = useState([]);
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [showPromotionModal, setShowPromotionModal] = useState(false);
-    const [timeRange, setTimeRange] = useState('7d');
 
+    // Initial data fetch
     useEffect(() => {
         if (fetchAdminStats) {
             fetchAdminStats();
         }
-    }, [fetchAdminStats]);
+        if (fetchAllOrders) {
+            fetchAllOrders();
+        }
+        if (fetchAllUsers) {
+            fetchAllUsers();
+        }
+    }, [fetchAdminStats, fetchAllOrders, fetchAllUsers]);
+
+    // Real-time polling - refresh data every 30 seconds
+    useEffect(() => {
+        const interval = setInterval(() => {
+            if (fetchAdminStats) {
+                fetchAdminStats();
+            }
+            if (fetchAllOrders) {
+                fetchAllOrders();
+            }
+        }, 30000); // 30 seconds
+
+        return () => clearInterval(interval);
+    }, [fetchAdminStats, fetchAllOrders]);
 
     const addNotification = (notification) => {
         setNotifications(prev => [{
@@ -137,16 +157,6 @@ const EnhancedAdminDashboard = () => {
                             <p className="text-sm text-slate-500 mt-1">Real-time analytics & store management</p>
                         </div>
                         <div className="flex items-center gap-3">
-                            <select
-                                className="bg-slate-50 border border-slate-200 text-sm font-semibold px-4 py-2 rounded-xl focus:outline-none"
-                                value={timeRange}
-                                onChange={(e) => setTimeRange(e.target.value)}
-                            >
-                                <option value="24h">Last 24 Hours</option>
-                                <option value="7d">Last 7 Days</option>
-                                <option value="30d">Last 30 Days</option>
-                                <option value="90d">Last 90 Days</option>
-                            </select>
                             <button
                                 onClick={() => setShowPromotionModal(true)}
                                 className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-2 rounded-xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg"
@@ -192,7 +202,7 @@ const EnhancedAdminDashboard = () => {
 
                 {/* Charts Row */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <SalesChart orders={orders} timeRange={timeRange} />
+                    <SalesChart orders={orders} />
                     <CategoryBreakdown products={products} />
                 </div>
 

@@ -8,7 +8,7 @@ const Header = () => {
     const [isScrolled, setIsScrolled] = useState(false);
     const { cart, currentUser, logout } = useShop();
     const location = useLocation();
-    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const cartItemCount = cart?.reduce((total, item) => total + (item.quantity || 1), 0) || 0;
     const isHome = location.pathname === '/';
@@ -81,12 +81,12 @@ const Header = () => {
 
                 {/* Actions */}
                 <div className={`flex items-center gap-4 ${textColorClass}`}>
-                    <button 
-                        onClick={() => setIsSearchOpen(!isSearchOpen)}
+                    <Link 
+                        to='/search'
                         className='hover:opacity-70 transition-opacity'
                     >
                         <Search size={20} strokeWidth={1.5} />
-                    </button>
+                    </Link>
 
                     <Link 
                         to='/wishlist' 
@@ -138,8 +138,45 @@ const Header = () => {
                             Login
                         </Link>
                     )}
+
+                    {/* Mobile Menu Toggle */}
+                    <button 
+                        className='md:hidden ml-2 hover:opacity-70 transition-opacity'
+                        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    >
+                        {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                    </button>
                 </div>
             </div>
+
+            {/* Mobile Menu */}
+            <AnimatePresence>
+                {isMobileMenuOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className='md:hidden bg-white border-t border-slate-200 overflow-hidden'
+                    >
+                        <nav className='container mx-auto px-6 py-6 flex flex-col gap-4'>
+                            {navLinks.map((link) => (
+                                <Link
+                                    key={link.path}
+                                    to={link.path}
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                    className={`text-sm font-medium tracking-wide transition-colors py-2 ${
+                                        location.pathname === link.path 
+                                            ? 'text-royal-blue font-bold' 
+                                            : 'text-slate-600 hover:text-royal-blue'
+                                    }`}
+                                >
+                                    {link.label}
+                                </Link>
+                            ))}
+                        </nav>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </header>
     );
 };

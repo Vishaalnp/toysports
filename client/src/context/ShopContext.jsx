@@ -562,6 +562,66 @@ export const ShopProvider = ({ children }) => {
         return [];
     }, []);
 
+    // Cancel Order
+    const cancelOrder = useCallback(async (orderId, reason) => {
+        try {
+            const response = await api.put(`/api/orders/${orderId}/cancel`, { reason });
+
+            if (response.success) {
+                showNotification('Order cancelled successfully');
+                // Refresh orders
+                if (currentUser) {
+                    fetchMyOrders();
+                }
+                return { success: true, data: response.data };
+            } else {
+                showNotification(response.error || 'Failed to cancel order', 'error');
+                return { success: false, message: response.error };
+            }
+        } catch (error) {
+            console.error('Cancel order error:', error);
+            showNotification(error.message || 'Error cancelling order', 'error');
+            return { success: false, message: error.message };
+        }
+    }, [currentUser]);
+
+    // Update Order Status (Admin)
+    const updateOrderStatus = useCallback(async (orderId, statusData) => {
+        try {
+            const response = await api.put(`/api/orders/${orderId}/status`, statusData);
+
+            if (response.success) {
+                showNotification('Order status updated successfully');
+                // Refresh orders
+                fetchAllOrders();
+                return { success: true, data: response.data };
+            } else {
+                showNotification(response.error || 'Failed to update order status', 'error');
+                return { success: false, message: response.error };
+            }
+        } catch (error) {
+            console.error('Update order status error:', error);
+            showNotification(error.message || 'Error updating order status', 'error');
+            return { success: false, message: error.message };
+        }
+    }, []);
+
+    // Get Order Tracking
+    const getOrderTracking = useCallback(async (orderId) => {
+        try {
+            const response = await api.get(`/api/orders/${orderId}/tracking`);
+
+            if (response.success) {
+                return { success: true, data: response.data };
+            } else {
+                return { success: false, message: response.error };
+            }
+        } catch (error) {
+            console.error('Get order tracking error:', error);
+            return { success: false, message: error.message };
+        }
+    }, []);
+
     const value = {
         products,
         addProduct,
@@ -593,6 +653,9 @@ export const ShopProvider = ({ children }) => {
         fetchMyOrders,
         fetchAllOrders,
         fetchAllUsers,
+        cancelOrder,
+        updateOrderStatus,
+        getOrderTracking,
         backendStatus,  // Expose backend status to components
         isAuthChecked   // Expose auth check status
     };

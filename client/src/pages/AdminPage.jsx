@@ -6,13 +6,15 @@ import {
     LayoutGrid, List as ListIcon, TrendingUp,
     Users, ShoppingBag, DollarSign, ArrowUpRight,
     Bell, Calendar, Upload, FolderOpen,
-    Filter, ChevronRight, MoreVertical, Star, CheckCircle2, Hash, AlertTriangle, Zap
+    Filter, ChevronRight, MoreVertical, Star, CheckCircle2, Hash, AlertTriangle, Zap,
+    Truck, FileText, Printer, Eye
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import EnhancedAdminDashboard from '../components/admin/EnhancedAdminDashboard';
+import { generateInvoice } from '../utils/invoiceGenerator';
 
 const AdminPage = () => {
-    const { products, addProduct, updateProduct, deleteProduct, orders, users, lastSynced, adminStats, fetchAdminStats, fetchAllOrders, fetchAllUsers } = useShop();
+    const { products, addProduct, updateProduct, deleteProduct, orders, users, lastSynced, adminStats, fetchAdminStats, fetchAllOrders, fetchAllUsers, updateOrderStatus } = useShop();
     const [activeTab, setActiveTab] = useState('enhanced');
     const [inventoryCategory, setInventoryCategory] = useState('All');
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -24,6 +26,15 @@ const AdminPage = () => {
     const [productImages, setProductImages] = useState([]);
     const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
     const fileInputRef = useRef(null);
+    
+    // Order management state
+    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [showOrderModal, setShowOrderModal] = useState(false);
+    const [orderStatus, setOrderStatus] = useState('');
+    const [trackingNumber, setTrackingNumber] = useState('');
+    const [courierName, setCourierName] = useState('');
+    const [estimatedDelivery, setEstimatedDelivery] = useState('');
+    const [statusNote, setStatusNote] = useState('');
 
     // Fetch admin data on mount only
     useEffect(() => {
@@ -32,6 +43,17 @@ const AdminPage = () => {
         if (fetchAllUsers) fetchAllUsers();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Real-time polling - refresh data every 30 seconds
+    useEffect(() => {
+        const interval = setInterval(() => {
+            if (fetchAdminStats) fetchAdminStats();
+            if (fetchAllOrders) fetchAllOrders();
+            if (fetchAllUsers) fetchAllUsers();
+        }, 30000); // 30 seconds
+
+        return () => clearInterval(interval);
+    }, [fetchAdminStats, fetchAllOrders, fetchAllUsers]);
 
     // Mock data for fallback
     const mockUsers = useMemo(() => [
@@ -252,6 +274,44 @@ const AdminPage = () => {
         }
     };
 
+    // Order management handlers
+    const handleViewOrder = (order) => {
+        setSelectedOrder(order);
+        setOrderStatus(order.orderStatus || 'Pending');
+        setTrackingNumber(order.trackingNumber || '');
+        setCourierName(order.courierName || '');
+        setEstimatedDelivery(order.estimatedDelivery ? new Date(order.estimatedDelivery).toISOString().split('T')[0] : '');
+        setStatusNote('');
+        setShowOrderModal(true);
+    };
+
+    const handleUpdateOrderStatus = async () => {
+        if (!selectedOrder || !orderStatus) return;
+        
+        const statusData = {
+            orderStatus,
+            note: statusNote || `Order status updated to ${orderStatus}`
+        };
+        
+        if (trackingNumber) statusData.trackingNumber = trackingNumber;
+        if (courierName) statusData.courierName = courierName;
+        if (estimatedDelivery) statusData.estimatedDelivery = estimatedDelivery;
+        
+        try {
+            await updateOrderStatus(selectedOrder._id, statusData);
+            setShowOrderModal(false);
+            setSelectedOrder(null);
+            // Refresh orders
+            if (fetchAllOrders) fetchAllOrders();
+        } catch (error) {
+            console.error('Error updating order status:', error);
+        }
+    };
+
+    const handlePrintInvoice = (order) => {
+        generateInvoice(order);
+    };
+
     const filteredProducts = products.filter(p =>
         (inventoryCategory === 'All' || p.category === inventoryCategory) &&
         (p.name.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -343,7 +403,7 @@ const AdminPage = () => {
                                     <div className="flex justify-between items-center mb-8">
                                         <h2 className="text-lg font-bold text-slate-900">Inventory Health</h2>
                                         <div className="flex gap-2">
-                                            {['Toys', 'Sports', 'Cards', 'Gift'].map(cat => (
+                                            {['Toys', 'Sports', 'Cards', 'Gifts'].map(cat => (
                                                 <div key={cat} className="flex items-center gap-1.5 px-3 py-1 bg-slate-50 rounded-lg border border-slate-100">
                                                     <span className="text-[10px] font-black text-slate-400 uppercase">{cat}</span>
                                                     <span className="text-xs font-bold text-slate-700">{products.filter(p => p.category === cat).length}</span>
@@ -417,7 +477,7 @@ const AdminPage = () => {
                                         value={inventoryCategory}
                                         onChange={(e) => setInventoryCategory(e.target.value)}
                                     >
-                                        {['All', 'Toys', 'Sports', 'Cards', 'Gift'].map(cat => (
+                                        {['All', 'Toys', 'Sports', 'Cards', 'Gifts'].map(cat => (
                                             <option key={cat} value={cat}>{cat}</option>
                                         ))}
                                     </select>
@@ -543,7 +603,7 @@ const AdminPage = () => {
                             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                                 <div className="p-6 border-b border-slate-100">
                                     <h2 className="text-xl font-bold text-slate-900">All Orders</h2>
-                                    <p className="text-sm text-slate-500 mt-1">Manage customer orders and deliveries</p>
+                                    <p className="text-sm text-slate-500 mt-1">Manage customer orders and track deliveries</p>
                                 </div>
                                 <div className="overflow-x-auto">
                                     <table className="w-full">
@@ -556,17 +616,33 @@ const AdminPage = () => {
                                                 <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Payment</th>
                                                 <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
                                                 <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date</th>
+                                                <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
                                             {orders && orders.length > 0 ? orders.map((order, index) => {
                                                 const uniqueKey = order._id || order.id || `order-${index}`;
+                                                const status = order.orderStatus || (order.isDelivered ? 'Delivered' : order.isPaid ? 'Payment Confirmed' : 'Pending');
+                                                
+                                                // Determine status color
+                                                let statusColor = 'bg-yellow-100 text-yellow-800';
+                                                if (status === 'Delivered') statusColor = 'bg-green-100 text-green-800';
+                                                else if (status === 'Cancelled') statusColor = 'bg-red-100 text-red-800';
+                                                else if (status === 'Shipped' || status === 'Out for Delivery') statusColor = 'bg-blue-100 text-blue-800';
+                                                else if (status === 'Processing' || status === 'Packed') statusColor = 'bg-purple-100 text-purple-800';
+                                                else if (status === 'Payment Confirmed') statusColor = 'bg-cyan-100 text-cyan-800';
+                                                
                                                 return (
                                                     <tr key={uniqueKey} className="hover:bg-slate-50/30 transition-colors">
                                                     <td className="px-6 py-4 whitespace-nowrap">
-                                                        <span className="text-sm font-mono font-semibold text-slate-900">
-                                                            #{(order._id || order.id).slice(-8)}
-                                                        </span>
+                                                        <div>
+                                                            <span className="text-sm font-mono font-semibold text-slate-900">
+                                                                #{(order._id || order.id).slice(-8).toUpperCase()}
+                                                            </span>
+                                                            {order.invoiceNumber && (
+                                                                <p className="text-xs text-slate-500 mt-0.5">INV: {order.invoiceNumber}</p>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap">
                                                         <div>
@@ -582,16 +658,19 @@ const AdminPage = () => {
                                                         <div className="max-w-md">
                                                             {order.orderItems && order.orderItems.length > 0 ? (
                                                                 <div className="space-y-1.5">
-                                                                    {order.orderItems.map((item, idx) => (
+                                                                    {order.orderItems.slice(0, 2).map((item, idx) => (
                                                                         <div key={idx} className="flex items-center gap-2 text-sm">
                                                                             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
                                                                                 {item.quantity}
                                                                             </span>
-                                                                            <span className="text-slate-700 font-medium">
+                                                                            <span className="text-slate-700 font-medium truncate">
                                                                                 {item.name || item.product?.name || 'Product'}
                                                                             </span>
                                                                         </div>
                                                                     ))}
+                                                                    {order.orderItems.length > 2 && (
+                                                                        <p className="text-xs text-slate-500 pl-8">+{order.orderItems.length - 2} more</p>
+                                                                    )}
                                                                 </div>
                                                             ) : (
                                                                 <span className="text-sm font-semibold text-slate-700">
@@ -611,24 +690,44 @@ const AdminPage = () => {
                                                         </span>
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap">
-                                                        <span className={`px-2 py-1 text-xs font-bold rounded-full ${
-                                                            order.isDelivered 
-                                                                ? 'bg-green-100 text-green-800' 
-                                                                : order.isPaid 
-                                                                ? 'bg-blue-100 text-blue-800' 
-                                                                : 'bg-yellow-100 text-yellow-800'
-                                                        }`}>
-                                                            {order.isDelivered ? 'Delivered' : order.isPaid ? 'Paid' : 'Pending'}
-                                                        </span>
+                                                        <div className="space-y-1">
+                                                            <span className={`px-2 py-1 text-xs font-bold rounded-full ${statusColor}`}>
+                                                                {status}
+                                                            </span>
+                                                            {order.trackingNumber && (
+                                                                <p className="text-xs text-slate-500">
+                                                                    <Truck className="inline mr-1" size={10} />
+                                                                    {order.trackingNumber}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
                                                         {new Date(order.createdAt || order.date).toLocaleDateString()}
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap">
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                onClick={() => handleViewOrder(order)}
+                                                                className="p-2 hover:bg-blue-50 rounded-lg transition-colors group"
+                                                                title="Update Status"
+                                                            >
+                                                                <Eye size={18} className="text-slate-400 group-hover:text-blue-600" />
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handlePrintInvoice(order)}
+                                                                className="p-2 hover:bg-green-50 rounded-lg transition-colors group"
+                                                                title="Print Invoice"
+                                                            >
+                                                                <Printer size={18} className="text-slate-400 group-hover:text-green-600" />
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                                 );
                                             }) : (
                                                 <tr>
-                                                    <td colSpan="7" className="px-6 py-12 text-center text-slate-500">
+                                                    <td colSpan="8" className="px-6 py-12 text-center text-slate-500">
                                                         No orders yet
                                                     </td>
                                                 </tr>
@@ -914,7 +1013,7 @@ const AdminPage = () => {
                                         <div>
                                             <label className="block text-xs font-black text-slate-700 uppercase tracking-widest mb-2">Category</label>
                                             <select className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-spectra-cyan/20 focus:border-spectra-cyan outline-none transition-all appearance-none" value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}>
-                                                {['Toys', 'Sports', 'Cards', 'Gift'].map(c => <option key={c} value={c}>{c}</option>)}
+                                                {['Toys', 'Sports', 'Cards', 'Gifts'].map(c => <option key={c} value={c}>{c}</option>)}
                                             </select>
                                         </div>
 
@@ -1070,6 +1169,174 @@ const AdminPage = () => {
                                         <button type="button" onClick={() => setIsModalOpen(false)} className="px-8 bg-slate-100 text-slate-600 py-4 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all">Cancel</button>
                                     </div>
                                 </form>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* Order Update Modal */}
+            <AnimatePresence>
+                {showOrderModal && selectedOrder && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                        <motion.div
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto"
+                        >
+                            <div className="sticky top-0 bg-white p-6 border-b border-slate-200 z-10">
+                                <div className="flex justify-between items-center">
+                                    <div>
+                                        <h3 className="text-2xl font-black text-slate-800">Update Order Status</h3>
+                                        <p className="text-slate-600 mt-1">Order #{selectedOrder._id.slice(-8).toUpperCase()}</p>
+                                    </div>
+                                    <button
+                                        onClick={() => setShowOrderModal(false)}
+                                        className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                    >
+                                        <X size={24} className="text-slate-400" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="p-6 space-y-6">
+                                {/* Order Details */}
+                                <div className="bg-slate-50 rounded-xl p-4">
+                                    <h4 className="font-bold text-slate-800 mb-3">Order Details</h4>
+                                    <div className="grid grid-cols-2 gap-3 text-sm">
+                                        <div>
+                                            <p className="text-slate-500">Customer</p>
+                                            <p className="font-semibold text-slate-800">{selectedOrder.user?.name || 'Unknown'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-slate-500">Total Amount</p>
+                                            <p className="font-semibold text-emerald-600">₹{selectedOrder.totalPrice?.toFixed(2)}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-slate-500">Payment Method</p>
+                                            <p className="font-semibold text-slate-800">{selectedOrder.paymentMethod || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-slate-500">Order Date</p>
+                                            <p className="font-semibold text-slate-800">{new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
+                                        </div>
+                                    </div>
+                                    
+                                    {/* Order Items */}
+                                    <div className="mt-4 pt-4 border-t border-slate-200">
+                                        <p className="text-slate-500 text-sm mb-2">Items ({selectedOrder.orderItems?.length || 0})</p>
+                                        <div className="space-y-2">
+                                            {selectedOrder.orderItems?.map((item, idx) => (
+                                                <div key={idx} className="flex justify-between text-sm">
+                                                    <span className="text-slate-700">{item.quantity}x {item.name}</span>
+                                                    <span className="font-semibold text-slate-800">₹{(item.price * item.quantity).toFixed(2)}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Status Update Form */}
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                                        Order Status *
+                                    </label>
+                                    <select
+                                        value={orderStatus}
+                                        onChange={(e) => setOrderStatus(e.target.value)}
+                                        className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                                    >
+                                        <option value="Pending">Pending</option>
+                                        <option value="Payment Confirmed">Payment Confirmed</option>
+                                        <option value="Processing">Processing</option>
+                                        <option value="Packed">Packed</option>
+                                        <option value="Shipped">Shipped</option>
+                                        <option value="Out for Delivery">Out for Delivery</option>
+                                        <option value="Delivered">Delivered</option>
+                                        <option value="Cancelled">Cancelled</option>
+                                        <option value="Returned">Returned</option>
+                                        <option value="Refunded">Refunded</option>
+                                    </select>
+                                </div>
+
+                                {/* Tracking Information */}
+                                {(orderStatus === 'Shipped' || orderStatus === 'Out for Delivery') && (
+                                    <div className="space-y-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                                        <h4 className="font-bold text-slate-800 flex items-center gap-2">
+                                            <Truck size={18} className="text-blue-600" />
+                                            Shipping Information
+                                        </h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">
+                                                    Tracking Number
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={trackingNumber}
+                                                    onChange={(e) => setTrackingNumber(e.target.value)}
+                                                    placeholder="Enter tracking number"
+                                                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-bold text-slate-700 mb-2">
+                                                    Courier Name
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={courierName}
+                                                    onChange={(e) => setCourierName(e.target.value)}
+                                                    placeholder="e.g., Blue Dart, FedEx"
+                                                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-bold text-slate-700 mb-2">
+                                                Estimated Delivery
+                                            </label>
+                                            <input
+                                                type="date"
+                                                value={estimatedDelivery}
+                                                onChange={(e) => setEstimatedDelivery(e.target.value)}
+                                                className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Status Note */}
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">
+                                        Status Note (Optional)
+                                    </label>
+                                    <textarea
+                                        value={statusNote}
+                                        onChange={(e) => setStatusNote(e.target.value)}
+                                        placeholder="Add a note about this status update..."
+                                        rows={3}
+                                        className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors resize-none"
+                                    />
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="flex gap-3 pt-4 border-t border-slate-200">
+                                    <button
+                                        onClick={handleUpdateOrderStatus}
+                                        className="flex-1 py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl font-black text-sm tracking-wider uppercase hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center gap-2"
+                                    >
+                                        <Check size={18} />
+                                        Update Status
+                                    </button>
+                                    <button
+                                        onClick={() => setShowOrderModal(false)}
+                                        className="px-8 py-4 bg-white border-2 border-slate-200 text-slate-600 rounded-xl font-black text-sm tracking-wider uppercase hover:bg-slate-50 hover:border-slate-300 transition-all"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
                             </div>
                         </motion.div>
                     </div>

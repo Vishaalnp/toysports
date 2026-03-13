@@ -31,6 +31,7 @@ const ProductDetails = () => {
         if (found && found.colors) {
             setSelectedColor(found.colors[0]);
         }
+        window.scrollTo(0, 0);
     }, [id, products]);
     
     // Memoize fetchReviews to prevent infinite loops
@@ -401,34 +402,7 @@ const ProductDetails = () => {
                                 >
                                     -
                                 </button>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    value={quantity}
-                                    onChange={(e) => {
-                                        const value = e.target.value;
-                                        // Allow empty input temporarily
-                                        if (value === '') {
-                                            setQuantity('');
-                                            return;
-                                        }
-                                        const newQty = parseInt(value);
-                                        // Display whatever user types (20, 90, etc.)
-                                        if (!isNaN(newQty) && newQty >= 1) {
-                                            setQuantity(newQty);
-                                        }
-                                    }}
-                                    onBlur={(e) => {
-                                        // On blur, ensure minimum value of 1 and cap at stock
-                                        const value = parseInt(e.target.value);
-                                        if (isNaN(value) || value < 1) {
-                                            setQuantity(1);
-                                        } else if (value > product.stock) {
-                                            setQuantity(product.stock);
-                                        }
-                                    }}
-                                    className="w-16 text-center font-black text-lg bg-transparent border-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                />
+                                <span className="w-12 text-center font-black text-lg">{quantity}</span>
                                 <button
                                     onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
                                     className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-lg transition-colors"
@@ -465,15 +439,9 @@ const ProductDetails = () => {
                         <div className="grid grid-cols-2 gap-3">
                             {shippingInfo.map((info, index) => {
                                 const Icon = info.icon;
-                                const iconColors = [
-                                    'bg-blue-500/10 text-blue-600',
-                                    'bg-green-500/10 text-green-600',
-                                    'bg-orange-500/10 text-orange-600',
-                                    'bg-purple-500/10 text-purple-600'
-                                ];
                                 return (
                                     <div key={index} className="bg-white p-5 rounded-2xl border-2 border-slate-100 hover:border-slate-200 transition-all flex items-center gap-3">
-                                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${iconColors[index]}`}>
+                                        <div className={`w-12 h-12 rounded-xl ${categoryBg} bg-opacity-10 flex items-center justify-center ${categoryColor}`}>
                                             <Icon size={22} strokeWidth={2.5} />
                                         </div>
                                         <div>

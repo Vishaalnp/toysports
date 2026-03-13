@@ -34,7 +34,7 @@ export const PRODUCTS = {
             id: 102,
             name: "Luxury Gift Box",
             price: 59.99,
-            category: "Gift",
+            category: "Gifts",
             subCategory: "Assorted",
             age: "All",
             isNew: false,

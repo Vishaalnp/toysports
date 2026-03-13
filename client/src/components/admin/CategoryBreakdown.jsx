@@ -7,7 +7,10 @@ const CategoryBreakdown = ({ products = [] }) => {
 
         const categories = {};
         products.forEach(product => {
-            const cat = product.category || 'Other';
+            let cat = product.category || 'Other';
+            // Normalize "Gift" to "Gifts" to avoid duplicates
+            if (cat === 'Gift') cat = 'Gifts';
+            
             if (!categories[cat]) {
                 categories[cat] = {
                     name: cat,

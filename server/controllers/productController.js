@@ -65,13 +65,16 @@ const createProduct = async (req, res) => {
             }
         }
         
+        // Normalize category: convert "Gift" to "Gifts"
+        const normalizedCategory = (category === 'Gift') ? 'Gifts' : (category || 'Sample category');
+        
         const product = new Product({
             name: name || 'Sample name',
             price: price || 0,
             user: req.user._id,
             image: image || '/images/sample.jpg',
             images: images || [],
-            category: category || 'Sample category',
+            category: normalizedCategory,
             stock: stock || 0,
             minStock: minStock || 10,
             reviews: 0,
@@ -138,7 +141,8 @@ const updateProduct = async (req, res) => {
             product.description = description !== undefined ? description : product.description;
             product.image = image || product.image;
             product.images = images || product.images;
-            product.category = category || product.category;
+            // Normalize category: convert "Gift" to "Gifts"
+            product.category = category ? (category === 'Gift' ? 'Gifts' : category) : product.category;
             product.stock = stock !== undefined ? stock : product.stock;
             product.minStock = minStock !== undefined ? minStock : product.minStock;
             product.sku = sku || product.sku;

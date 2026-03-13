@@ -30,7 +30,58 @@ const orderSchema = new mongoose.Schema({
     isPaid: { type: Boolean, default: false },
     paidAt: { type: Date },
     isDelivered: { type: Boolean, default: false },
-    deliveredAt: { type: Date }
+    deliveredAt: { type: Date },
+    
+    // Order Tracking & Status
+    orderStatus: {
+        type: String,
+        enum: ['Pending', 'Payment Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled', 'Returned', 'Refunded'],
+        default: 'Pending'
+    },
+    statusHistory: [{
+        status: String,
+        timestamp: { type: Date, default: Date.now },
+        location: String,
+        notes: String,
+        updatedBy: String
+    }],
+    trackingNumber: String,
+    courierName: String,
+    estimatedDelivery: Date,
+    
+    // Cancellation & Refund
+    isCancelled: { type: Boolean, default: false },
+    cancellationReason: String,
+    cancelledAt: Date,
+    cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    refundStatus: {
+        type: String,
+        enum: ['Not Applicable', 'Pending', 'Processing', 'Completed'],
+        default: 'Not Applicable'
+    },
+    refundAmount: Number,
+    refundDate: Date,
+    
+    // Invoice
+    invoiceNumber: String,
+    discount: { type: Number, default: 0 },
+    promoCode: String
 }, { timestamps: true });
+
+// Generate invoice number before saving
+orderSchema.pre('save', function() {
+    if (!this.invoiceNumber) {
+        const year = new Date().getFullYear();
+        const month = String(new Date().getMonth() + 1).padStart(2, '0');
+        const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        this.invoiceNumber = `INV-${year}-${month}-${random}`;
+    }
+});
+
+// Method to check if order can be cancelled
+orderSchema.methods.canBeCancelled = function() {
+    const cancelableStatuses = ['Pending', 'Payment Confirmed', 'Processing', 'Packed'];
+    return cancelableStatuses.includes(this.orderStatus) && !this.isCancelled;
+};
 
 module.exports = mongoose.model('Order', orderSchema);

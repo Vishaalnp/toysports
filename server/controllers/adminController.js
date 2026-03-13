@@ -68,7 +68,30 @@ const getAllUsers = async (req, res) => {
     }
 };
 
+// @desc    Fix duplicate Gift category (convert Gift to Gifts)
+// @route   POST /api/admin/fix-categories
+// @access  Private/Admin
+const fixDuplicateCategories = async (req, res) => {
+    try {
+        // Find all products with "Gift" category (singular)
+        const result = await Product.updateMany(
+            { category: 'Gift' },
+            { $set: { category: 'Gifts' } }
+        );
+        
+        res.json({
+            message: 'Categories normalized successfully',
+            modifiedCount: result.modifiedCount,
+            matchedCount: result.matchedCount
+        });
+    } catch (error) {
+        console.error('Fix categories error:', error);
+        res.status(500).json({ message: error.message || 'Server error fixing categories' });
+    }
+};
+
 module.exports = {
     getAdminStats,
     getAllUsers,
+    fixDuplicateCategories,
 };
